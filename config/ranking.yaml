@@ -1,0 +1,39 @@
+# Ranking, clustering and selection parameters.
+# See docs/RANKING_ALGORITHM.md for the exact formulas.
+
+weights:
+  relevance: 0.35
+  freshness: 0.25
+  source_quality: 0.15
+  interest: 0.15
+  novelty: 0.10
+
+thresholds:
+  # A story must reach this score in at least one category to be eligible.
+  min_score: 55
+  # Off-topic articles cannot pass on freshness or source preference alone.
+  min_relevance: 0.25
+  # More negative keyword hits than this rejects the article for the category.
+  max_negative_matches: 1
+
+dedupe:
+  # RapidFuzz token-set ratio on normalised titles, 0-100.
+  fuzzy_title_threshold: 92
+  # Cosine similarity on TF-IDF vectors over title + description, 0-1.
+  cosine_threshold: 0.85
+  # Only compare against articles first seen within this window.
+  window_hours: 72
+  max_candidates: 400
+  title_weight: 0.65
+  description_weight: 0.35
+
+history:
+  # Do not repeat a story that appeared in an edition during this many days.
+  suppression_days: 7
+
+selection:
+  max_per_source_per_category: 2
+  # When diversity rules cannot be met, allow a second story from the same
+  # source rather than leaving a slot empty. The reason is recorded.
+  allow_diversity_fallback: true
+  category_tiebreak: priority

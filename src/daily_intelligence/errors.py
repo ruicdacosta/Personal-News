@@ -1,0 +1,64 @@
+"""Exception hierarchy.
+
+Every error the application raises deliberately derives from
+:class:`DailyIntelligenceError`, so the CLI can map failures onto exit codes
+without inspecting message text.
+"""
+
+from __future__ import annotations
+
+
+class DailyIntelligenceError(Exception):
+    """Base class for all deliberate application errors."""
+
+    exit_code = 1
+
+
+class ConfigurationError(DailyIntelligenceError):
+    """Configuration is missing, malformed or internally inconsistent."""
+
+    exit_code = 2
+
+
+class FeedError(DailyIntelligenceError):
+    """A feed could not be fetched or parsed."""
+
+
+class FetchError(FeedError):
+    """Transport-level failure while fetching a feed."""
+
+
+class UnsafeURLError(FetchError):
+    """A URL was rejected by the egress safety policy."""
+
+
+class ParseError(FeedError):
+    """A feed payload was not usable RSS/Atom."""
+
+
+class StorageError(DailyIntelligenceError):
+    """Database or filesystem state could not be read or written."""
+
+
+class LockError(StorageError):
+    """Another process holds the application lock."""
+
+
+class DeliveryError(DailyIntelligenceError):
+    """A delivery attempt failed in a way that is safe to retry."""
+
+
+class AmbiguousDeliveryError(DeliveryError):
+    """A delivery may or may not have reached Discord; never auto-resend."""
+
+
+class OperatorError(DailyIntelligenceError):
+    """The requested operation needs an explicit operator decision."""
+
+    exit_code = 3
+
+
+class HealthCheckError(DailyIntelligenceError):
+    """The local healthcheck found a condition that needs attention."""
+
+    exit_code = 4

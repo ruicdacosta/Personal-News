@@ -1,0 +1,395 @@
+# Categories, in display order.
+#
+# max_articles / min_score / max_per_source default to the publication and
+# ranking settings when null. Four per category is a ceiling, never a quota:
+# empty categories are omitted from the digest.
+#
+# Keywords are matched as whole phrases after accent folding, case-insensitively,
+# with title matches weighted above description matches. Feed associations are
+# declared on each source in feeds.yaml, which keeps one source of truth.
+
+categories:
+  - id: international
+    name: International News
+    order: 0
+    enabled: true
+    color: "#3498DB"
+    priority: 0.50
+    max_articles: null
+    min_score: null
+    max_age_hours: 48
+    half_life_hours: 24
+    max_per_source: null
+    source_prior: 0.70
+    description: Major global developments, diplomacy and society.
+    keywords:
+      positive:
+        - diplomacy
+        - summit
+        - treaty
+        - sanctions
+        - ceasefire
+        - humanitarian
+        - migration
+        - united nations
+        - nato
+        - foreign minister
+        - election
+        - referendum
+        - conflict
+        - peace talks
+        - diplomacia
+        - cimeira
+        - sanções
+        - refugiados
+        - nações unidas
+        - eleições
+        - conflito
+      negative:
+        - horoscope
+        - celebrity
+        - lottery
+        - giveaway
+        - match report
+        - transfer rumour
+        - box office
+        - fashion week
+
+  - id: portugal
+    name: Portuguese News
+    order: 1
+    enabled: true
+    color: "#E74C3C"
+    priority: 0.60
+    max_articles: null
+    min_score: null
+    max_age_hours: 48
+    half_life_hours: 24
+    max_per_source: null
+    source_prior: 0.70
+    description: National affairs, infrastructure and public policy.
+    keywords:
+      positive:
+        - portugal
+        - lisbon
+        - porto
+        - portuguese government
+        - assembleia da república
+        - presidente da república
+        - autarquias
+        - infraestrutura
+        - obras públicas
+        - serviço nacional de saúde
+        - ensino superior
+        - justiça
+        - governo
+        - parlamento
+        - câmara municipal
+        - transportes públicos
+        - habitação
+        - salários
+        - pensões
+        - emigração
+      negative:
+        - horoscope
+        - celebrity
+        - lottery
+        - giveaway
+        - match report
+        - transfer rumour
+        - recipe
+        - fashion week
+
+  - id: politics
+    name: Politics and Economics
+    order: 2
+    enabled: true
+    color: "#F1C40F"
+    priority: 0.50
+    max_articles: null
+    min_score: null
+    max_age_hours: 72
+    half_life_hours: 36
+    max_per_source: null
+    source_prior: 0.70
+    description: EU policy, trade, economy and finance.
+    keywords:
+      positive:
+        - european union
+        - european commission
+        - european parliament
+        - eurozone
+        - european central bank
+        - interest rate
+        - inflation
+        - monetary policy
+        - fiscal policy
+        - trade deal
+        - tariff
+        - single market
+        - gross domestic product
+        - budget deficit
+        - sovereign debt
+        - união europeia
+        - comissão europeia
+        - parlamento europeu
+        - taxa de juro
+        - inflação
+        - orçamento
+        - mercado único
+        - dívida pública
+      negative:
+        - horoscope
+        - celebrity
+        - lottery
+        - giveaway
+        - match report
+        - transfer rumour
+        - box office
+
+  - id: ai
+    name: Artificial Intelligence
+    order: 3
+    enabled: true
+    color: "#9B59B6"
+    priority: 0.55
+    max_articles: null
+    min_score: null
+    max_age_hours: 168
+    half_life_hours: 72
+    max_per_source: null
+    source_prior: 0.70
+    description: Machine learning, language models, computer vision and AI research.
+    keywords:
+      positive:
+        - artificial intelligence
+        - machine learning
+        - deep learning
+        - large language model
+        - language model
+        - foundation model
+        - neural network
+        - computer vision
+        - generative ai
+        - ai model
+        - ai research
+        - ai safety
+        - reinforcement learning
+        - fine-tuning
+        - benchmark
+        - inference
+        - open-weight
+        - transformer
+        - inteligência artificial
+        - aprendizagem automática
+        - aprendizagem profunda
+        - modelo de linguagem
+        - visão computacional
+        - redes neuronais
+      negative:
+        - horoscope
+        - celebrity
+        - lottery
+        - giveaway
+        - crypto giveaway
+        - match report
+        - transfer rumour
+
+  - id: robotics
+    name: Robotics and Autonomous Systems
+    order: 4
+    enabled: true
+    color: "#1ABC9C"
+    priority: 0.55
+    max_articles: null
+    min_score: null
+    max_age_hours: 168
+    half_life_hours: 72
+    max_per_source: null
+    source_prior: 0.72
+    description: UAVs, navigation, perception, sensors and control.
+    keywords:
+      positive:
+        - robot
+        - robotics
+        - robotic
+        - autonomous vehicle
+        - autonomous navigation
+        - unmanned aerial
+        - uav
+        - drone
+        - lidar
+        - slam
+        - sensor fusion
+        - state estimation
+        - humanoid
+        - quadruped
+        - manipulation
+        - end effector
+        - actuator
+        - teleoperation
+        - swarm robotics
+        - ros 2
+        - gnss
+        - inertial navigation
+        - robô
+        - robótica
+        - veículo autónomo
+        - dron
+        - navegação autónoma
+        - fusão de sensores
+      negative:
+        - horoscope
+        - celebrity
+        - lottery
+        - giveaway
+        - toy review
+        - match report
+        - transfer rumour
+
+  - id: energy
+    name: Energy and Sustainability
+    order: 5
+    enabled: true
+    color: "#2ECC71"
+    priority: 0.50
+    max_articles: null
+    min_score: null
+    max_age_hours: 96
+    half_life_hours: 48
+    max_per_source: null
+    source_prior: 0.70
+    description: Wind, airborne wind, solar, storage and decarbonisation.
+    keywords:
+      positive:
+        - renewable energy
+        - wind energy
+        - offshore wind
+        - onshore wind
+        - airborne wind
+        - wind turbine
+        - solar power
+        - photovoltaic
+        - battery storage
+        - energy storage
+        - grid connection
+        - electricity grid
+        - decarbonisation
+        - decarbonization
+        - green hydrogen
+        - heat pump
+        - emissions
+        - energy transition
+        - capacity factor
+        - levelised cost
+        - energia renovável
+        - energia eólica
+        - energia solar
+        - armazenamento de energia
+        - rede elétrica
+        - descarbonização
+        - hidrogénio verde
+      negative:
+        - horoscope
+        - celebrity
+        - lottery
+        - giveaway
+        - match report
+        - transfer rumour
+        - oil price speculation
+
+  - id: scientific
+    name: Scientific Research
+    order: 6
+    enabled: true
+    color: "#E67E22"
+    priority: 0.45
+    max_articles: null
+    min_score: null
+    max_age_hours: 168
+    half_life_hours: 72
+    max_per_source: null
+    source_prior: 0.75
+    description: Engineering papers, discoveries and peer-reviewed results.
+    keywords:
+      positive:
+        - researchers
+        - scientists
+        - new study
+        - peer-reviewed
+        - published in
+        - clinical trial
+        - experiment
+        - preprint
+        - laboratory
+        - observation
+        - measurement
+        - replication
+        - physical review
+        - science advances
+        - investigadores
+        - cientistas
+        - estudo
+        - investigação
+        - laboratório
+        - ensaio clínico
+        - artigo científico
+      negative:
+        - horoscope
+        - celebrity
+        - lottery
+        - giveaway
+        - match report
+        - transfer rumour
+        - pseudoscience
+        - flat earth
+
+  - id: space
+    name: Space and Aviation
+    order: 7
+    enabled: true
+    color: "#34495E"
+    priority: 0.45
+    max_articles: null
+    min_score: null
+    max_age_hours: 120
+    half_life_hours: 60
+    max_per_source: null
+    source_prior: 0.72
+    description: Aerospace, satellites, aviation and exploration.
+    keywords:
+      positive:
+        - nasa
+        - european space agency
+        - satellite
+        - spacecraft
+        - rocket launch
+        - orbit
+        - lunar
+        - mars
+        - international space station
+        - astronaut
+        - space station
+        - reentry
+        - space debris
+        - constellation
+        - aviation
+        - aircraft
+        - airline
+        - aerospace
+        - flight test
+        - satélite
+        - lançamento
+        - foguete
+        - órbita
+        - astronauta
+        - aviação
+        - aeroespacial
+      negative:
+        - horoscope
+        - celebrity
+        - lottery
+        - giveaway
+        - flight deal
+        - match report
+        - transfer rumour

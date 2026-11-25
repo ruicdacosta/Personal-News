@@ -1,0 +1,123 @@
+# Personal interest and exclusion rules.
+#
+# Weights are in [0, 1] and contribute the P component of the score. A phrase
+# match only raises a story that is already relevant to its category: interest
+# alone can never make an off-topic article eligible.
+#
+# Short acronyms are matched on word boundaries and are inherently ambiguous
+# ("AWES" also appears as a verb form); the acronym is kept because it is the
+# term used by the airborne-wind community, and the score contribution is capped.
+
+interests:
+  - phrase: airborne wind energy
+    weight: 1.00
+    categories: [energy, robotics]
+    language: en
+  - phrase: airborne wind
+    weight: 1.00
+    categories: [energy, robotics]
+    language: en
+  - phrase: awes
+    weight: 0.90
+    categories: [energy, robotics]
+    language: en
+  - phrase: kite power
+    weight: 0.90
+    categories: [energy]
+    language: en
+  - phrase: robotics
+    weight: 0.90
+    language: en
+  - phrase: autonomous vehicle
+    weight: 0.90
+    categories: [robotics, ai]
+    language: en
+  - phrase: computer vision
+    weight: 0.85
+    categories: [ai, robotics]
+    language: en
+  - phrase: unmanned aerial vehicle
+    weight: 0.95
+    categories: [robotics]
+    language: en
+  - phrase: uav
+    weight: 0.85
+    categories: [robotics]
+    language: en
+  - phrase: state estimation
+    weight: 0.90
+    categories: [robotics]
+    language: en
+  - phrase: sensor fusion
+    weight: 0.90
+    categories: [robotics]
+    language: en
+  - phrase: inertial navigation
+    weight: 0.85
+    categories: [robotics]
+    language: en
+  - phrase: gnss
+    weight: 0.80
+    categories: [robotics]
+    language: en
+  - phrase: reinforcement learning
+    weight: 0.70
+    categories: [ai, robotics]
+    language: en
+  - phrase: control systems
+    weight: 0.65
+    categories: [robotics]
+    language: en
+  - phrase: embedded systems
+    weight: 0.60
+    categories: [robotics]
+    language: en
+  - phrase: renewable energy
+    weight: 0.70
+    categories: [energy]
+    language: en
+  - phrase: aerospace engineering
+    weight: 0.60
+    categories: [space]
+    language: en
+  - phrase: artificial intelligence
+    weight: 0.60
+    categories: [ai]
+    language: en
+  - phrase: consumer electronics
+    weight: 0.20
+    language: en
+  - phrase: energia eólica
+    weight: 0.90
+    categories: [energy]
+    language: pt
+  - phrase: energia eólica aerotransportada
+    weight: 0.90
+    categories: [energy]
+    language: pt
+  - phrase: robótica
+    weight: 0.85
+    categories: [robotics]
+    language: pt
+  - phrase: veículo autónomo
+    weight: 0.85
+    categories: [robotics]
+    language: pt
+  - phrase: visão computacional
+    weight: 0.80
+    categories: [ai, robotics]
+    language: pt
+  - phrase: inteligência artificial
+    weight: 0.60
+    categories: [ai]
+    language: pt
+
+exclusions:
+  - celebrity gossip
+  - horoscope
+  - lottery result
+  - promotional giveaway
+  - football transfer rumour
+  - transfer rumour
+  - box office
+  - reality television

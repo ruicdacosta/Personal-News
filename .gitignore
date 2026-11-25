@@ -61,3 +61,6 @@ models/
 .idea/
 .vscode/
 *.swp
+
+# Local scratch data used by docs/DEVELOPMENT.md
+.tmpdata/

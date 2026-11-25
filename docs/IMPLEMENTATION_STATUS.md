@@ -11,9 +11,9 @@ Updated at every milestone. `docs/IMPLEMENTATION_SPEC.md` is the contract.
 
 | Phase | Scope | Status |
 | --- | --- | --- |
-| 0 | repository baseline, ignore rules, spec, AGENTS, status | in progress |
-| 1 | package, CLI, validated config, SQLite migrations, logging, Docker, CI skeleton | not started |
-| 2 | HTTP fetcher, RSS/Atom parsing, persistence, feed validation, verified inventory | not started |
+| 0 | repository baseline, ignore rules, spec, AGENTS, status | done |
+| 1 | package, CLI, validated config, SQLite migrations, logging, Docker, CI skeleton | done |
+| 2 | HTTP fetcher, RSS/Atom parsing, persistence, feed validation, verified inventory | in progress |
 | 3 | classification, dedup, clustering, ranking, selection, explanations | not started |
 | 4 | immutable editions, preview, Discord formatting, outbox, recovery | not started |
 | 5 | scheduler, reconciliation, DST, retention, backup | not started |
@@ -46,19 +46,30 @@ is recorded below.
 | D5 | APScheduler 3.x `BackgroundScheduler` with cron triggers in `Europe/Lisbon` | mature, no async runtime needed, cron handles DST via `zoneinfo` | yes |
 | D6 | Development and tests run only in Docker | host has no Python 3.12 and no pip; keeps host untouched and matches production | n/a |
 | D7 | No license file | owner decision pending; must not be chosen by the implementer | yes |
-| D8 | Feed inventory verified live during phase 2, results recorded with dates | candidate endpoints are not evidence; ESA candidate already returned 404 | n/a |
+| D8 | Feed inventory verified live during phase 2, results recorded with dates | candidate endpoints are not evidence; ESA candidates already returned 404 | n/a |
+| D9 | Runtime image imports the package from `/app/src` via `PYTHONPATH` | avoids installing setuptools/build backends into the shipped image; `python -m daily_intelligence` is the supported entry point | yes |
+| D10 | Category↔source association lives only on the source | one source of truth, no duplicated lists to drift; `Configuration.sources_for_category()` derives the reverse map | yes |
+| D11 | Category config cannot exceed the global per-category cap | avoids silently clamping an operator's explicit number | yes |
+| D12 | Two lock files: `requirements.lock`, `requirements-dev.lock` | keeps pytest/ruff/mypy out of the runtime image while CI installs exactly what was tested | yes |
 
 ## Verification evidence
-
-Nothing has been executed yet beyond repository inspection. Every future entry
-must name the exact command and its real result.
 
 | Date | Check | Command | Result |
 | --- | --- | --- | --- |
 | 2026-11-25 | repo state | `git status --short --branch`, `git remote -v` | empty repo, one `Initial commit`, branch created |
 | 2026-11-25 | docker available | `docker info` | 29.7.2, reachable |
 | 2026-11-25 | python 3.12 image | `docker manifest inspect python:3.12-slim` | amd64, arm64 available |
-| 2026-11-25 | live feed probe (6 URLs) | `curl -A ... -o /dev/null -w '%{http_code}'` | 5×200 with valid RSS roots, ESA candidate 404 |
+| 2026-11-25 | live feed probe (43 URLs) | `curl -A ... -w '%{http_code}'` plus root-element and item count | 41 usable, 7 rejected (see `docs/RSS_SOURCES.md` in phase 2) |
+| 2026-11-25 | lint | `ruff check src tests` | all checks passed |
+| 2026-11-25 | format | `ruff format --check src tests` | 22 files already formatted |
+| 2026-11-25 | types | `mypy src` | success, 13 source files |
+| 2026-11-25 | tests | `pytest -q` | 60 passed |
+| 2026-11-25 | dev image | `docker build --target dev -t daily-intelligence-dev .` | built |
+| 2026-11-25 | runtime image | `docker build --target runtime -t daily-intelligence:0.1.0 .` | built |
+| 2026-11-25 | non-root | `docker run --rm --entrypoint id daily-intelligence:0.1.0 -u` | `10001` |
+| 2026-11-25 | unarmed start | `docker run --read-only --tmpfs /tmp -v ./config:/app/config:ro ... validate-config` | `Configuration OK`, publication disabled |
+| 2026-11-25 | container run | `docker run -d ... run` then `healthcheck`, `stats` | status ok, schema 1, 41 sources, WAL files, `app:app` ownership |
+| 2026-11-25 | clean shutdown | `docker stop -t 20` | exited 0, volume removed cleanly |
 
 ## Open questions for the owner
 

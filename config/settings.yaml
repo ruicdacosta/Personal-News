@@ -1,0 +1,89 @@
+# Daily Intelligence — application settings
+#
+# Precedence: built-in defaults < this file < environment overrides.
+# Environment overrides use DI__SECTION__KEY, for example:
+#   DI__PUBLICATION__ENABLED=true
+#   DI__SCHEDULER__COLLECTION_INTERVAL_MINUTES=120
+#   DI__STORAGE__DATABASE_PATH=/app/data/news.sqlite3
+#
+# Secrets are NOT configured here. Webhook URLs come from the environment or a
+# mounted secret file (see publication.discord below).
+
+app:
+  name: Daily Intelligence
+  timezone: Europe/Lisbon
+  language: en
+
+scheduler:
+  # Wall-clock collection every 180 minutes, aligned to local midnight.
+  # collection_interval_minutes must divide 1440 when collection_mode is
+  # wall_clock; use "elapsed" for other intervals.
+  collection_interval_minutes: 180
+  collection_mode: wall_clock
+  pre_collection_time: "06:45"
+  preparation_time: "06:55"
+  publication_time: "07:00"
+  recovery_deadline: "12:00"
+  # On startup, run a catch-up collection only if the last one is older than this.
+  startup_catchup_max_age_minutes: 240
+  misfire_grace_seconds: 900
+  shutdown_grace_seconds: 30
+
+publication:
+  # A fresh installation never publishes automatically.
+  enabled: false
+  destination: discord
+  # Stable alias for publication history. Changing the webhook must not resend
+  # old editions; the alias is part of the edition uniqueness constraint.
+  destination_alias: primary
+  max_articles_per_category: 4
+  max_daily_articles: 32
+  include_images: false
+  discord:
+    webhook_env: DISCORD_WEBHOOK_URL
+    webhook_file: null
+    test_webhook_env: DISCORD_TEST_WEBHOOK_URL
+    test_webhook_file: null
+    username: Daily Intelligence
+    request_timeout_seconds: 15
+    max_retries: 4
+    retry_base_seconds: 2
+    retry_max_seconds: 60
+    message_delay_seconds: 1
+    footer_prefix: DI
+
+collection:
+  max_workers: 4
+  max_per_host: 2
+  connect_timeout_seconds: 10
+  request_timeout_seconds: 20
+  cycle_deadline_seconds: 300
+  max_retries: 3
+  retry_base_seconds: 1
+  max_retry_after_seconds: 120
+  max_response_bytes: 5242880
+  max_redirects: 5
+  max_entries_per_feed: 100
+  user_agent: "DailyIntelligence/0.1 (+https://github.com/ruicdacosta/Personal-News)"
+  # Plain HTTP is refused unless explicitly allowed here.
+  allow_http: false
+  future_tolerance_hours: 2
+
+storage:
+  database_path: /app/data/news.sqlite3
+  article_retention_days: 90
+  # null keeps edition metadata indefinitely.
+  edition_retention_days: null
+  backup_dir: /app/data/backups
+  backup_retention: 7
+  busy_timeout_ms: 5000
+  lock_timeout_seconds: 30
+
+translation:
+  # MVP: original-language text only. Strict all-English output is not promised.
+  provider: none
+  target_language: en
+
+logging:
+  level: INFO
+  format: json

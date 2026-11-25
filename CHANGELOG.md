@@ -10,3 +10,21 @@ All notable changes to this project are documented here. The format follows
 
 - Repository baseline: ignore rules for secrets and runtime data, implementation
   specification, agent instructions and this changelog.
+- Python package `daily_intelligence` with a typed configuration layer: five YAML
+  files, strict validation, environment overrides (`DI__SECTION__KEY`), secret
+  resolution from environment or mounted files, webhook shape checks and a
+  content-derived configuration fingerprint.
+- SQLite layer with WAL, foreign keys, explicit transactions, a transactional
+  migration runner with checksum verification, online backup, operational state
+  and a repository for sources, collection runs and editions.
+- Structured JSON/text logging with credential redaction.
+- CLI: `validate-config`, `stats`, `healthcheck`, `run` (supervisor shell) and
+  `--version`, with stable exit codes.
+- Initial configuration content: eight categories with bilingual keywords,
+  interest and exclusion rules, ranking parameters and 41 feed sources verified
+  on 2026-11-25.
+- Multi-stage Dockerfile (runtime and dev targets), hardened Compose service
+  (non-root, read-only root filesystem, dropped capabilities, no ports, health
+  check, log rotation) and a CI workflow with pinned actions.
+- Offline test suite covering configuration, migrations, transactions, backup,
+  redaction, timestamps/DST and CLI exit codes.

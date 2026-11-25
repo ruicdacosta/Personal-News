@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - feat/daily-intelligence-mvp
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint, types and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.lock
+            requirements-dev.lock
+      - name: Install locked dependencies
+        run: pip install -r requirements.lock -r requirements-dev.lock
+      - name: Ruff lint
+        run: ruff check src tests
+      - name: Ruff format check
+        run: ruff format --check src tests
+      - name: Mypy
+        run: mypy src
+      - name: Pytest
+        run: pytest --cov=src/daily_intelligence --cov-report=term-missing --cov-report=xml
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: coverage
+          path: coverage.xml
+          if-no-files-found: ignore
+          retention-days: 7
+
+  docker:
+    name: Docker build and offline smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Build runtime image
+        run: docker build --target runtime -t daily-intelligence:ci .
+      - name: Validate configuration inside the image
+        run: |
+          docker run --rm --read-only --tmpfs /tmp \
+            -v "$PWD/config:/app/config:ro" \
+            daily-intelligence:ci validate-config
+      - name: Confirm the runtime user is not root
+        run: |
+          test "$(docker run --rm --entrypoint id daily-intelligence:ci -u)" = "10001"
+      - name: Confirm the image exposes no ports
+        run: |
+          docker image inspect daily-intelligence:ci \
+            --format '{{json .Config.ExposedPorts}}' | grep -qx null
