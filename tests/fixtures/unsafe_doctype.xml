@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE rss [
+  <!ENTITY payload "expanded from an external entity">
+]>
+<rss version="2.0">
+  <channel>
+    <title>Unsafe Example</title>
+    <link>https://unsafe.example/</link>
+    <item>
+      <title>&payload;</title>
+      <link>https://unsafe.example/item</link>
+    </item>
+  </channel>
+</rss>

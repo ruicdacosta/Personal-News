@@ -28,3 +28,23 @@ All notable changes to this project are documented here. The format follows
   check, log rotation) and a CI workflow with pinned actions.
 - Offline test suite covering configuration, migrations, transactions, backup,
   redaction, timestamps/DST and CLI exit codes.
+- Bounded, SSRF-resistant feed fetching: manual redirect validation, DNS pinning
+  with the original `Host` header and TLS SNI, decompressed size cap, bounded
+  jittered retries, `Retry-After`, conditional `ETag`/`Last-Modified` requests
+  and a per-cycle monotonic deadline.
+- Safe RSS 2.0, Atom and RSS 1.0 (RDF) parsing with DTD/entity rejection,
+  Unicode normalisation, identifier extraction (DOI/arXiv), entry caps and
+  tolerant handling of salvaged malformed documents.
+- Article normalisation: canonical URLs with tracking-parameter removal,
+  title/content hashes, language validation, publication-time provenance
+  (`feed`, `updated`, `first_seen`, `future_rejected`) and per-feed duplicate
+  collapse.
+- Collection orchestration with bounded per-host concurrency, isolated per-source
+  failures, source health tracking (success, failure, `304` unchanged) and a
+  persisted run record.
+- Repository support for articles, occurrences, revision detection and a
+  deterministic article listing.
+- CLI: `collect`, `validate-feeds` (offline by default, `--live` for manual
+  verification) and `list-articles`.
+- `docs/RSS_SOURCES.md`: verified inventory of 41 feeds, rejected candidates and
+  known endpoint quirks.

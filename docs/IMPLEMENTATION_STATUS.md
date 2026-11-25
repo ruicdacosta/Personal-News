@@ -13,7 +13,7 @@ Updated at every milestone. `docs/IMPLEMENTATION_SPEC.md` is the contract.
 | --- | --- | --- |
 | 0 | repository baseline, ignore rules, spec, AGENTS, status | done |
 | 1 | package, CLI, validated config, SQLite migrations, logging, Docker, CI skeleton | done |
-| 2 | HTTP fetcher, RSS/Atom parsing, persistence, feed validation, verified inventory | in progress |
+| 2 | HTTP fetcher, RSS/Atom parsing, persistence, feed validation, verified inventory | done |
 | 3 | classification, dedup, clustering, ranking, selection, explanations | not started |
 | 4 | immutable editions, preview, Discord formatting, outbox, recovery | not started |
 | 5 | scheduler, reconciliation, DST, retention, backup | not started |
@@ -51,6 +51,8 @@ is recorded below.
 | D10 | Category↔source association lives only on the source | one source of truth, no duplicated lists to drift; `Configuration.sources_for_category()` derives the reverse map | yes |
 | D11 | Category config cannot exceed the global per-category cap | avoids silently clamping an operator's explicit number | yes |
 | D12 | Two lock files: `requirements.lock`, `requirements-dev.lock` | keeps pytest/ruff/mypy out of the runtime image while CI installs exactly what was tested | yes |
+| D13 | RSS 1.0 `dc:date` is treated as an updated timestamp, and normalisation falls back to it when no publication date exists | matches how `feedparser` exposes RDF and keeps `dw_world`/`nature` articles dateable without guessing | yes |
+| D14 | `is_update` reflects content changes only; a GUID-only change is provenance metadata | avoids flagging an unchanged story as a revision in the edition | yes |
 
 ## Verification evidence
 
@@ -59,11 +61,18 @@ is recorded below.
 | 2026-11-25 | repo state | `git status --short --branch`, `git remote -v` | empty repo, one `Initial commit`, branch created |
 | 2026-11-25 | docker available | `docker info` | 29.7.2, reachable |
 | 2026-11-25 | python 3.12 image | `docker manifest inspect python:3.12-slim` | amd64, arm64 available |
-| 2026-11-25 | live feed probe (43 URLs) | `curl -A ... -w '%{http_code}'` plus root-element and item count | 41 usable, 7 rejected (see `docs/RSS_SOURCES.md` in phase 2) |
+| 2026-11-25 | live feed probe (43 URLs) | `curl -A ... -w '%{http_code}'` plus root-element and item count | 41 usable, 11 publisher-level rejections (see `docs/RSS_SOURCES.md`) |
 | 2026-11-25 | lint | `ruff check src tests` | all checks passed |
 | 2026-11-25 | format | `ruff format --check src tests` | 22 files already formatted |
 | 2026-11-25 | types | `mypy src` | success, 13 source files |
 | 2026-11-25 | tests | `pytest -q` | 60 passed |
+| 2026-11-25 | phase 2 lint | `ruff check src tests` | all checks passed, 42 files |
+| 2026-11-25 | phase 2 format | `ruff format --check src tests` | 42 files already formatted |
+| 2026-11-25 | phase 2 types | `mypy src` | success, 25 source files |
+| 2026-11-25 | phase 2 tests | `pytest` | 183 passed in 6.61 s |
+| 2026-11-25 | feed fixtures | `pytest tests/unit/test_feed_parser.py` | RSS 2.0, Atom, RDF, Unicode, dates, empty, malformed, DTD all covered |
+| 2026-11-25 | CLI offline feed check | `python -m daily_intelligence validate-feeds` | 41 enabled, all verified, exit 0 |
+| 2026-11-25 | CLI listing | `list-articles` on migrated DB, then on missing DB | empty list exit 0; missing DB exit 1 with actionable message |
 | 2026-11-25 | dev image | `docker build --target dev -t daily-intelligence-dev .` | built |
 | 2026-11-25 | runtime image | `docker build --target runtime -t daily-intelligence:0.1.0 .` | built |
 | 2026-11-25 | non-root | `docker run --rm --entrypoint id daily-intelligence:0.1.0 -u` | `10001` |

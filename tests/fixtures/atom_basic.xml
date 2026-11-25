@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="en">
+  <title>Atom Example</title>
+  <link href="https://example.org/"/>
+  <updated>2026-11-25T06:30:00Z</updated>
+  <id>tag:example.org,2026:feed</id>
+  <entry>
+    <title>Atom entry</title>
+    <link rel="alternate" href="https://example.org/posts/atom-entry"/>
+    <id>tag:example.org,2026:1</id>
+    <updated>2026-11-25T06:30:00Z</updated>
+    <published>2026-11-25T06:00:00Z</published>
+    <summary type="html">&lt;p&gt;Atom &lt;em&gt;summary&lt;/em&gt;.&lt;/p&gt;</summary>
+    <author><name>Grace Hopper</name></author>
+    <category term="computing"/>
+  </entry>
+</feed>

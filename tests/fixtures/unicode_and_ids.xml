@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Unicode Example</title>
+    <link>https://unicode.example/</link>
+    <description>Feed with accents, emoji and a preprint identifier.</description>
+    <language>pt-PT</language>
+    <item>
+      <title>Investigação em energia eólica: eleições &amp; transição 🇵🇹</title>
+      <link>https://unicode.example/artigo?utm_campaign=teste</link>
+      <guid>unicode-guid-1</guid>
+      <description>Resumo com acentos: ação, coração, português. DOI: 10.1234/abc.def</description>
+      <pubDate>Wed, 25 Nov 2026 04:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>arXiv preprint on sensor fusion</title>
+      <link>https://arxiv.org/abs/2411.01234v2</link>
+      <guid>arxiv-guid-1</guid>
+      <description>We study sensor fusion for autonomous navigation.</description>
+      <pubDate>Wed, 25 Nov 2026 03:00:00 GMT</pubDate>
+    </item>
+  </channel>
+</rss>

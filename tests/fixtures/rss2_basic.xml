@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>Example News</title>
+    <link>https://example.com/</link>
+    <description>A synthetic feed used by the offline test suite.</description>
+    <language>en-gb</language>
+    <item>
+      <title>First story &amp; more</title>
+      <link>https://example.com/news/first?utm_source=rss&amp;id=1</link>
+      <guid isPermaLink="false">first-guid</guid>
+      <description><![CDATA[<p>Hello <strong>world</strong>.</p><script>alert(1)</script>]]></description>
+      <pubDate>Wed, 25 Nov 2026 06:00:00 GMT</pubDate>
+      <dc:creator>Ada Lovelace</dc:creator>
+      <category>Technology</category>
+    </item>
+    <item>
+      <title>Second story</title>
+      <link>https://example.com/news/second</link>
+      <guid>second-guid</guid>
+      <description>Plain text summary</description>
+    </item>
+  </channel>
+</rss>

@@ -17,12 +17,17 @@ import sqlite3
 import sys
 import threading
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
 from daily_intelligence import __version__
+from daily_intelligence.collectors.feed import parse_feed
+from daily_intelligence.collectors.http import FetchPolicy, HttpFetcher
+from daily_intelligence.collectors.service import CollectionService
 from daily_intelligence.configuration import (
     Configuration,
+    SourceConfig,
     load_config,
     resolve_secrets,
 )
@@ -31,11 +36,15 @@ from daily_intelligence.database.repository import Repository
 from daily_intelligence.errors import (
     ConfigurationError,
     DailyIntelligenceError,
+    FetchError,
     HealthCheckError,
     OperatorError,
+    ParseError,
+    StorageError,
 )
 from daily_intelligence.logging_setup import configure_logging
 from daily_intelligence.utils.clock import SystemClock
+from daily_intelligence.utils.netguard import validate_url
 from daily_intelligence.utils.timeutil import format_utc, parse_utc
 
 EXIT_OK = 0
@@ -72,6 +81,30 @@ def build_parser() -> argparse.ArgumentParser:
     health = subparsers.add_parser("healthcheck", help="cheap local health check")
     health.add_argument("--json", action="store_true", help="machine-readable output")
 
+    collect = subparsers.add_parser("collect", help="fetch every enabled feed once")
+    collect.add_argument("--json", action="store_true", help="machine-readable output")
+    collect.add_argument(
+        "--trigger",
+        default="manual",
+        help="label stored with the run (default: manual)",
+    )
+
+    feeds = subparsers.add_parser(
+        "validate-feeds",
+        help="check configured feeds; no network unless --live is given",
+    )
+    feeds.add_argument(
+        "--live",
+        action="store_true",
+        help="actually request every enabled feed (manual verification only)",
+    )
+    feeds.add_argument("--json", action="store_true", help="machine-readable output")
+
+    listing = subparsers.add_parser("list-articles", help="list stored articles")
+    listing.add_argument("--category", default=None, help="restrict to one category id")
+    listing.add_argument("--limit", type=int, default=20, help="maximum rows (default: 20)")
+    listing.add_argument("--json", action="store_true", help="machine-readable output")
+
     subparsers.add_parser("run", help="run the scheduler until SIGTERM")
 
     return parser
@@ -100,6 +133,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         "validate-config": _cmd_validate_config,
         "stats": _cmd_stats,
         "healthcheck": _cmd_healthcheck,
+        "collect": _cmd_collect,
+        "validate-feeds": _cmd_validate_feeds,
+        "list-articles": _cmd_list_articles,
         "run": _cmd_run,
     }
     handler = handlers[args.command]
@@ -144,6 +180,30 @@ def _open_database(config: Configuration, *, migrate: bool = False) -> Database:
 
 def _print_json(payload: Any) -> None:
     print(json.dumps(payload, indent=2, sort_keys=True, default=str))
+
+
+def _fetch_policy(config: Configuration) -> FetchPolicy:
+    collection = config.settings.collection
+    return FetchPolicy(
+        allow_http=collection.allow_http,
+        connect_timeout_seconds=collection.connect_timeout_seconds,
+        request_timeout_seconds=collection.request_timeout_seconds,
+        max_response_bytes=collection.max_response_bytes,
+        max_redirects=collection.max_redirects,
+        max_retries=collection.max_retries,
+        retry_base_seconds=collection.retry_base_seconds,
+        max_retry_after_seconds=collection.max_retry_after_seconds,
+        user_agent=collection.user_agent,
+    )
+
+
+def _require_existing_database(config: Configuration) -> Path:
+    path = _database_path(config)
+    if not path.exists():
+        raise StorageError(
+            f"database does not exist at {path}; run 'collect' or start the service first"
+        )
+    return path
 
 
 def _heartbeat_age_seconds(database: Database) -> float | None:
@@ -372,6 +432,167 @@ def _cmd_healthcheck(args: argparse.Namespace, config: Configuration) -> int:
             print(f"  degraded: {note}")
     if problems:
         raise HealthCheckError("; ".join(problems))
+    return EXIT_OK
+
+
+# ---------------------------------------------------------------------------
+# collect
+# ---------------------------------------------------------------------------
+
+
+def _cmd_collect(args: argparse.Namespace, config: Configuration) -> int:
+    database = _open_database(config, migrate=True)
+    try:
+        repository = Repository(database)
+        with HttpFetcher(_fetch_policy(config)) as fetcher:
+            report = CollectionService(config, repository, fetcher).collect(trigger=args.trigger)
+    finally:
+        database.close()
+
+    payload = report.to_dict()
+    if args.json:
+        _print_json(payload)
+    else:
+        print(
+            f"Collection {report.outcome}: {report.sources_succeeded} succeeded, "
+            f"{report.sources_unchanged} unchanged, {report.sources_failed} failed"
+        )
+        print(
+            f"  entries seen   : {report.entries_seen}\n"
+            f"  articles new   : {report.articles_new}\n"
+            f"  articles updated: {report.articles_updated}\n"
+            f"  run id         : {report.run_id}"
+        )
+        for outcome in report.outcomes:
+            if outcome.status == "failed":
+                print(f"  failed {outcome.source_id}: {outcome.error}")
+
+    if report.sources_attempted and not (report.sources_succeeded or report.sources_unchanged):
+        return EXIT_FAILURE
+    return EXIT_OK
+
+
+# ---------------------------------------------------------------------------
+# validate-feeds
+# ---------------------------------------------------------------------------
+
+
+def _cmd_validate_feeds(args: argparse.Namespace, config: Configuration) -> int:
+    sources = config.enabled_sources()
+    invalid: list[dict[str, Any]] = []
+    for source in sources:
+        try:
+            validate_url(source.url, allow_http=config.settings.collection.allow_http)
+        except DailyIntelligenceError as exc:
+            invalid.append({"source_id": source.id, "url": source.url, "error": str(exc)})
+
+    payload: dict[str, Any] = {
+        "mode": "live" if args.live else "offline",
+        "sources": len(sources),
+        "invalid_urls": invalid,
+        "results": [],
+    }
+
+    if args.live:
+        policy = _fetch_policy(config)
+        with HttpFetcher(policy) as fetcher:
+
+            def _probe(source: SourceConfig) -> dict[str, Any]:
+                try:
+                    result = fetcher.fetch(source.url)
+                    entries = 0
+                    if not result.not_modified:
+                        entries = len(
+                            parse_feed(
+                                result.content or b"",
+                                max_entries=config.settings.collection.max_entries_per_feed,
+                            ).entries
+                        )
+                    return {
+                        "source_id": source.id,
+                        "name": source.name,
+                        "status": "ok",
+                        "http_status": result.status_code,
+                        "entries": entries,
+                        "error": None,
+                    }
+                except (FetchError, ParseError) as exc:
+                    return {
+                        "source_id": source.id,
+                        "name": source.name,
+                        "status": "failed",
+                        "http_status": getattr(exc, "status_code", None),
+                        "entries": 0,
+                        "error": str(exc),
+                    }
+
+            with ThreadPoolExecutor(
+                max_workers=min(config.settings.collection.max_workers, len(sources) or 1),
+                thread_name_prefix="validate",
+            ) as pool:
+                futures = {pool.submit(_probe, source): source for source in sources}
+                for future in as_completed(futures):
+                    payload["results"].append(future.result())
+            payload["results"].sort(key=lambda item: item["source_id"])
+
+    if args.json:
+        _print_json(payload)
+    else:
+        print(f"Feed validation ({payload['mode']}): {len(sources)} enabled source(s)")
+        if not args.live:
+            for source in sources:
+                verification = source.verification
+                checked = verification.checked_at or "never"
+                print(
+                    f"  {source.id:<28} {verification.status:<10} "
+                    f"checked={checked} entries={verification.entry_count}"
+                )
+        else:
+            for result in payload["results"]:
+                marker = "ok  " if result["status"] == "ok" else "FAIL"
+                print(
+                    f"  {marker} {result['source_id']:<28} "
+                    f"http={result['http_status']} entries={result['entries']}"
+                    + (f" error={result['error']}" if result["error"] else "")
+                )
+        for item in invalid:
+            print(f"  INVALID URL {item['source_id']}: {item['error']}")
+
+    failures = [item for item in payload["results"] if item["status"] != "ok"]
+    if invalid or failures:
+        return EXIT_FAILURE
+    return EXIT_OK
+
+
+# ---------------------------------------------------------------------------
+# list-articles
+# ---------------------------------------------------------------------------
+
+
+def _cmd_list_articles(args: argparse.Namespace, config: Configuration) -> int:
+    _require_existing_database(config)
+    database = _open_database(config)
+    try:
+        database.assert_current()
+        rows = Repository(database).list_articles(category_id=args.category, limit=args.limit)
+    finally:
+        database.close()
+
+    if args.json:
+        _print_json({"count": len(rows), "articles": list(rows)})
+        return EXIT_OK
+
+    if not rows:
+        print("No stored articles.")
+        return EXIT_OK
+
+    print(f"{len(rows)} stored article occurrence(s)")
+    for row in rows:
+        published = row["published_at"] or "unknown"
+        print(
+            f"  [{row['category_id'] or '-'}] {row['title']}\n"
+            f"      {row['source_name']} | {published} | {row['canonical_url']}"
+        )
     return EXIT_OK
 
 

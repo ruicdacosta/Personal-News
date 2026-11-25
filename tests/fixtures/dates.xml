@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Dates Example</title>
+    <link>https://dates.example/</link>
+    <item>
+      <title>No publication date</title>
+      <link>https://dates.example/no-date</link>
+      <guid>no-date</guid>
+    </item>
+    <item>
+      <title>A date from the future</title>
+      <link>https://dates.example/future</link>
+      <guid>future</guid>
+      <pubDate>Fri, 25 Nov 2033 06:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>Updated but never published</title>
+      <link>https://dates.example/updated-only</link>
+      <guid>updated-only</guid>
+      <atom:updated xmlns:atom="http://www.w3.org/2005/Atom">2026-11-25T06:15:00Z</atom:updated>
+    </item>
+  </channel>
+</rss>

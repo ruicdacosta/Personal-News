@@ -25,7 +25,45 @@ class FeedError(DailyIntelligenceError):
 
 
 class FetchError(FeedError):
-    """Transport-level failure while fetching a feed."""
+    """Transport-level failure while fetching a feed.
+
+    ``retryable`` distinguishes a transient condition (timeout, 5xx, 429) from a
+    terminal one (404, malformed URL). ``retry_after_seconds`` carries an explicit
+    server request to wait. ``status_code`` is set when the server answered with a
+    non-success status, so source health can record it.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        retryable: bool = False,
+        retry_after_seconds: float | None = None,
+        status_code: int | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.message = message
+        self.retryable = retryable
+        self.retry_after_seconds = retry_after_seconds
+        self.status_code = status_code
+
+
+class RetryableFetchError(FetchError):
+    """A failure that may succeed if retried later."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        retry_after_seconds: float | None = None,
+        status_code: int | None = None,
+    ) -> None:
+        super().__init__(
+            message,
+            retryable=True,
+            retry_after_seconds=retry_after_seconds,
+            status_code=status_code,
+        )
 
 
 class UnsafeURLError(FetchError):

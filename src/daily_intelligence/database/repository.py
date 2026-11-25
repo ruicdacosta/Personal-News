@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import json
+import sqlite3
+from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from daily_intelligence.configuration import SourceConfig
 from daily_intelligence.database.db import Database
+from daily_intelligence.processing.articles import NormalizedArticle
 from daily_intelligence.utils.clock import Clock, SystemClock
 from daily_intelligence.utils.timeutil import format_utc
 
@@ -26,6 +30,13 @@ class SourceHealth:
     total_failures: int
     total_successes: int
     last_entry_count: int | None
+
+
+@dataclass(frozen=True)
+class PersistResult:
+    new_articles: int
+    updated_articles: int
+    unchanged_articles: int
 
 
 @dataclass(frozen=True)
@@ -55,7 +66,7 @@ class Repository:
     def sync_sources(self, sources: tuple[SourceConfig, ...]) -> None:
         """Upsert configured sources and disable ones that disappeared.
 
-        Source rows are retained so that historical occurrences and editions keep
+        Source rows are retained so historical occurrences and editions keep
         their attribution.
         """
         now = format_utc(self.clock.now())
@@ -103,7 +114,6 @@ class Repository:
                 )
             if configured_ids:
                 placeholders = ",".join("?" for _ in configured_ids)
-                # Only placeholders are interpolated; ids are bound parameters.
                 connection.execute(
                     f"UPDATE sources SET enabled = 0, updated_at = ? "  # noqa: S608
                     f"WHERE id NOT IN ({placeholders}) AND enabled = 1",
@@ -217,6 +227,319 @@ class Repository:
             for row in rows
         )
 
+    # -- articles -----------------------------------------------------------
+
+    def persist_articles(
+        self,
+        source_id: str,
+        articles: Sequence[NormalizedArticle],
+        *,
+        now: datetime,
+    ) -> PersistResult:
+        """Store normalised articles and their occurrences in one transaction."""
+        now_text = format_utc(now)
+        new_articles = 0
+        updated_articles = 0
+        unchanged_articles = 0
+        with self.db.transaction() as connection:
+            for article in articles:
+                existing = connection.execute(
+                    """
+                    SELECT id, description_text, image_url, doi, arxiv_id, updated_at_feed
+                    FROM articles WHERE canonical_url_hash = ?
+                    """,
+                    (article.canonical_url_hash,),
+                ).fetchone()
+
+                if existing is None:
+                    article_id = article.article_id
+                    connection.execute(
+                        """
+                        INSERT INTO articles (
+                            id, canonical_url, canonical_url_hash, original_url, title,
+                            normalized_title, title_hash, description, description_text,
+                            authors, tags, language, published_at, published_at_source,
+                            updated_at_feed, first_seen_at, last_seen_at, collected_at,
+                            image_url, doi, arxiv_id, is_preprint, source_type, created_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            article_id,
+                            article.canonical_url,
+                            article.canonical_url_hash,
+                            article.original_url,
+                            article.title,
+                            article.normalized_title,
+                            article.title_hash,
+                            article.description_html,
+                            article.description_text,
+                            json.dumps(list(article.authors)),
+                            json.dumps(list(article.tags)),
+                            article.language,
+                            format_utc(article.published_at),
+                            article.published_at_source,
+                            format_utc(article.updated_at_feed)
+                            if article.updated_at_feed
+                            else None,
+                            now_text,
+                            now_text,
+                            now_text,
+                            article.image_url,
+                            article.doi,
+                            article.arxiv_id,
+                            1 if article.is_preprint else 0,
+                            article.source_type,
+                            now_text,
+                        ),
+                    )
+                    new_articles += 1
+                else:
+                    article_id = str(existing["id"])
+                    assignments = ["last_seen_at = ?", "collected_at = ?"]
+                    parameters: list[object] = [now_text, now_text]
+                    if not existing["description_text"] and article.description_text:
+                        assignments.extend(["description_text = ?", "description = ?"])
+                        parameters.extend([article.description_text, article.description_html])
+                    for column, value in (
+                        ("image_url", article.image_url),
+                        ("doi", article.doi),
+                        ("arxiv_id", article.arxiv_id),
+                    ):
+                        if not existing[column] and value:
+                            assignments.append(f"{column} = ?")
+                            parameters.append(value)
+                    if article.updated_at_feed is not None:
+                        incoming = format_utc(article.updated_at_feed)
+                        stored = existing["updated_at_feed"]
+                        if stored is None or incoming > str(stored):
+                            assignments.append("updated_at_feed = ?")
+                            parameters.append(incoming)
+                    parameters.append(article_id)
+                    connection.execute(
+                        f"UPDATE articles SET {', '.join(assignments)} WHERE id = ?",  # noqa: S608
+                        tuple(parameters),
+                    )
+
+                changed = self._upsert_occurrence(
+                    connection,
+                    source_id=source_id,
+                    article_id=article_id,
+                    article=article,
+                    now_text=now_text,
+                )
+                if changed is True:
+                    updated_articles += 1
+                elif changed is False:
+                    unchanged_articles += 1
+
+        return PersistResult(
+            new_articles=new_articles,
+            updated_articles=updated_articles,
+            unchanged_articles=unchanged_articles,
+        )
+
+    def _upsert_occurrence(
+        self,
+        connection: sqlite3.Connection,
+        *,
+        source_id: str,
+        article_id: str,
+        article: NormalizedArticle,
+        now_text: str,
+    ) -> bool | None:
+        row = None
+        if article.guid_hash:
+            row = connection.execute(
+                """
+                SELECT id, article_id, content_hash FROM article_occurrences
+                WHERE source_id = ? AND guid_hash = ?
+                """,
+                (source_id, article.guid_hash),
+            ).fetchone()
+        if row is None:
+            row = connection.execute(
+                """
+                SELECT id, article_id, content_hash FROM article_occurrences
+                WHERE article_id = ? AND source_id = ?
+                """,
+                (article_id, source_id),
+            ).fetchone()
+
+        values = (
+            article.guid,
+            article.guid_hash,
+            article.original_url,
+            article.title,
+            article.description_html,
+            json.dumps(list(article.authors)),
+            json.dumps(list(article.tags)),
+            article.language,
+            format_utc(article.published_at),
+            format_utc(article.updated_at_feed) if article.updated_at_feed else None,
+        )
+        insert_sql = """
+            INSERT INTO article_occurrences (
+                source_id, article_id, guid, guid_hash, link, title, summary, authors,
+                tags, language, published_at, updated_at, first_seen_at, last_seen_at,
+                collected_at, content_hash
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """
+
+        if row is None:
+            connection.execute(
+                insert_sql,
+                (
+                    source_id,
+                    article_id,
+                    *values,
+                    now_text,
+                    now_text,
+                    now_text,
+                    article.content_hash,
+                ),
+            )
+            return None
+
+        is_update = str(row["content_hash"]) != article.content_hash
+        try:
+            connection.execute(
+                """
+                UPDATE article_occurrences SET
+                    article_id = ?, guid = ?, guid_hash = ?, link = ?, title = ?,
+                    summary = ?, authors = ?, tags = ?, language = ?, published_at = ?,
+                    updated_at = ?, last_seen_at = ?, collected_at = ?, content_hash = ?,
+                    is_update = ?
+                WHERE id = ?
+                """,
+                (
+                    article_id,
+                    *values,
+                    now_text,
+                    now_text,
+                    article.content_hash,
+                    1 if is_update else 0,
+                    int(row["id"]),
+                ),
+            )
+        except sqlite3.IntegrityError:
+            # The same GUID now resolves to an article this source already has an
+            # occurrence for. Drop the stale row rather than duplicating provenance.
+            connection.execute("DELETE FROM article_occurrences WHERE id = ?", (int(row["id"]),))
+            connection.execute(
+                insert_sql,
+                (
+                    source_id,
+                    article_id,
+                    *values,
+                    now_text,
+                    now_text,
+                    now_text,
+                    article.content_hash,
+                ),
+            )
+        return is_update
+
+    def mark_source_success(
+        self,
+        source_id: str,
+        *,
+        status_code: int,
+        etag: str | None,
+        last_modified: str | None,
+        entry_count: int,
+        now: datetime,
+    ) -> None:
+        now_text = format_utc(now)
+        with self.db.transaction() as connection:
+            connection.execute(
+                """
+                UPDATE source_health SET
+                    etag = ?, last_modified = ?, last_attempt_at = ?, last_success_at = ?,
+                    last_status_code = ?, last_error = NULL, consecutive_failures = 0,
+                    total_successes = total_successes + 1, last_entry_count = ?,
+                    updated_at = ?
+                WHERE source_id = ?
+                """,
+                (
+                    etag,
+                    last_modified,
+                    now_text,
+                    now_text,
+                    status_code,
+                    entry_count,
+                    now_text,
+                    source_id,
+                ),
+            )
+
+    def mark_source_unchanged(self, source_id: str, *, status_code: int, now: datetime) -> None:
+        now_text = format_utc(now)
+        with self.db.transaction() as connection:
+            connection.execute(
+                """
+                UPDATE source_health SET
+                    last_attempt_at = ?, last_success_at = ?, last_status_code = ?,
+                    last_error = NULL, consecutive_failures = 0,
+                    total_successes = total_successes + 1, updated_at = ?
+                WHERE source_id = ?
+                """,
+                (now_text, now_text, status_code, now_text, source_id),
+            )
+
+    def mark_source_failure(
+        self,
+        source_id: str,
+        *,
+        error: str,
+        status_code: int | None,
+        now: datetime,
+    ) -> None:
+        now_text = format_utc(now)
+        with self.db.transaction() as connection:
+            connection.execute(
+                """
+                UPDATE source_health SET
+                    last_attempt_at = ?, last_status_code = ?, last_error = ?,
+                    consecutive_failures = consecutive_failures + 1,
+                    total_failures = total_failures + 1, updated_at = ?
+                WHERE source_id = ?
+                """,
+                (now_text, status_code, error[:500], now_text, source_id),
+            )
+
+    # -- articles -----------------------------------------------------------
+
+    def list_articles(
+        self,
+        *,
+        category_id: str | None = None,
+        limit: int = 20,
+    ) -> tuple[dict[str, Any], ...]:
+        """Return recent article occurrences, newest first.
+
+        One row per (article, source) occurrence so the listing can show where a
+        story came from. Ordering is fully deterministic for equal timestamps.
+        """
+        bounded = max(1, min(int(limit), 500))
+        sql = """
+            SELECT a.id, a.title, a.canonical_url, a.published_at, a.published_at_source,
+                   a.first_seen_at, a.language, a.is_preprint,
+                   s.id AS source_id, s.name AS source_name,
+                   ac.category_id
+            FROM articles a
+            JOIN article_occurrences o ON o.article_id = a.id
+            JOIN sources s ON s.id = o.source_id
+            LEFT JOIN article_categories ac ON ac.article_id = a.id
+        """
+        parameters: list[object] = []
+        if category_id is not None:
+            sql += " WHERE ac.category_id = ?"
+            parameters.append(category_id)
+        sql += " ORDER BY a.first_seen_at DESC, a.id, s.id LIMIT ?"
+        parameters.append(bounded)
+        rows = self.db.connect().execute(sql, tuple(parameters)).fetchall()
+        return tuple(dict(row) for row in rows)
+
     # -- editions and delivery ---------------------------------------------
 
     def latest_edition(self) -> dict[str, Any] | None:
@@ -262,14 +585,12 @@ class Repository:
     # -- summary ------------------------------------------------------------
 
     def summary(self) -> dict[str, Any]:
-        counts = self.db.table_counts()
-        latest = self.latest_edition()
         return {
-            "counts": counts,
+            "counts": self.db.table_counts(),
             "database_size_bytes": self.db.database_size_bytes(),
             "schema_version": self.db.schema_version(),
             "delivery_states": self.delivery_state_counts(),
-            "latest_edition": latest,
+            "latest_edition": self.latest_edition(),
             "recent_runs": [run.__dict__ for run in self.recent_runs(5)],
             "state": self.db.state_snapshot(),
         }
@@ -279,4 +600,10 @@ def connect_readonly(database_path: str | Path, *, busy_timeout_ms: int = 2000) 
     return Database(database_path, busy_timeout_ms=busy_timeout_ms, read_only=True)
 
 
-__all__ = ["CollectionRunSummary", "Repository", "SourceHealth", "connect_readonly"]
+__all__ = [
+    "CollectionRunSummary",
+    "PersistResult",
+    "Repository",
+    "SourceHealth",
+    "connect_readonly",
+]
