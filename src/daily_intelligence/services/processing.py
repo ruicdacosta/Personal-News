@@ -175,6 +175,15 @@ class ProcessingService:
             category_by_cluster[final_cluster.id] = representative_category
             if any(member.fingerprint in history for member in members):
                 suppressed_clusters.add(final_cluster.id)
+            alternates = tuple(
+                sorted(
+                    {
+                        by_id[member_id].canonical_url
+                        for member_id in cluster.member_ids
+                        if member_id in by_id and member_id != representative.id
+                    }
+                )
+            )
             for category_id in representative_categories:
                 candidates.append(
                     SelectionCandidate(
@@ -182,6 +191,7 @@ class ProcessingService:
                         article=representative,
                         category=category_lookup[category_id],
                         score=score_by_pair[(representative.id, category_id)],
+                        alternate_urls=alternates,
                     )
                 )
 

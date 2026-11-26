@@ -1,0 +1,137 @@
+# Edition delivery
+
+This document describes how a ranked selection becomes an immutable edition and
+how that edition reaches Discord. The contract is
+`docs/IMPLEMENTATION_SPEC.md` §10; the ranking pipeline is documented in
+`docs/RANKING_ALGORITHM.md`.
+
+## Freezing an edition
+
+`EditionService.prepare()` runs the processing pipeline once, then writes:
+
+- one `editions` row, unique per `(destination_alias, edition_date)`;
+- one `edition_articles` snapshot per selected story (title, original URL, source
+  name, publication time, excerpt, language, preprint flag, alternate links);
+- one `story_history` row per selected story, used by later history suppression;
+- the complete `delivery_messages` outbox, including payload JSON and hash.
+
+The edition id is `YYYY-MM-DD-<first 8 hex of sha256(alias|date)>`, so the same
+destination and date always produce the same id. Preparing the same date twice
+returns the existing edition instead of recomputing it. A restart cannot change
+what is about to be sent.
+
+Preview is deliberately different: it renders a transient edition and does not
+write `editions`, `edition_articles`, `story_history` or `delivery_messages`. It
+may refresh derived processing state (classifications, scores, clusters), which
+is not delivery history.
+
+## Payloads
+
+One header message, then one or more messages per non-empty category. A category
+is split across messages when it would exceed a Discord limit. Each message is a
+plain content line plus up to ten story embeds.
+
+Enforced limits:
+
+| Limit | Value |
+| --- | --- |
+| content | 2,000 characters |
+| embeds per message | 10 |
+| embed text per message | 6,000 characters |
+| embed title | 256 characters |
+| embed description | 4,096 characters |
+| field value | 1,024 characters |
+| footer | 2,048 characters |
+
+Every payload sets `allowed_mentions: {"parse": []}`. Feed text is Markdown
+escaped, whitespace-collapsed and truncated. Only `http`/`https` URLs without
+credentials are rendered as links; unsafe URLs are omitted. The webhook is called
+with `wait=true` so Discord returns the created message id.
+
+The payload JSON is hashed with SHA-256 over canonical JSON. The outbox stores
+both, and publishing verifies the stored payload against the stored hash before
+sending. Changing configuration after an edition is frozen does not rewrite its
+payloads.
+
+## Delivery states
+
+Message states:
+
+```
+pending ──> sending ──> confirmed
+              │
+              ├──> retryable ──> sending (bounded retries)
+              ├──> ambiguous  (never resent automatically)
+              └──> failed     (terminal; operator decision needed)
+skipped                          (operator decision)
+```
+
+Edition states: `prepared`, `publishing`, `published`, `partial`, `failed`,
+`missed`.
+
+`sending` is persisted **before** the HTTP call. If the process dies during a
+send, startup recovery marks the message `ambiguous`; it is never resent
+automatically. The same applies to a read timeout, a lost response or an
+uncertain `5xx` (500, 502, 503, 504).
+
+Outcome classification:
+
+| Observation | Outcome |
+| --- | --- |
+| `2xx` | `confirmed` |
+| `429` | `retryable`, honouring `Retry-After` |
+| connect failure / connect timeout / pool timeout | `retryable` (request not sent) |
+| 500, 502, 503, 504 | `ambiguous` |
+| other `5xx` | `retryable` |
+| `408` | `ambiguous` |
+| other `4xx` | `failed` |
+| read/write/protocol error, other timeout | `ambiguous` |
+
+Retries use deterministic exponential backoff with deterministic jitter derived
+from the message id and attempt number. They are bounded by
+`publication.discord.max_retries` and, in scheduled use, by the recovery
+deadline. Retryable exhaustion becomes `failed`.
+
+Exactly-once delivery is impossible with Discord webhooks and is not claimed.
+The outbox makes duplicates detectable and ambiguous outcomes explicit.
+
+## Commands
+
+```bash
+# Render a digest locally. No edition or outbox rows are written.
+python -m daily_intelligence preview --date 2026-11-25
+
+# Deliver a prepared edition. Requires an armed publication and --confirm.
+python -m daily_intelligence publish --date 2026-11-25 --confirm
+
+# Send one harmless message to the *test* webhook only.
+python -m daily_intelligence test-webhook --confirm
+
+# Inspect the frozen edition and its outbox state.
+python -m daily_intelligence show-edition 2026-11-25
+
+# Record an operator decision for one message.
+python -m daily_intelligence reconcile-delivery MESSAGE_ID --status confirmed
+```
+
+`reconcile-delivery` accepts `confirmed`, `failed`, `skipped` or `retryable`. It
+records an audit row in `delivery_attempts` and recomputes the edition state. Use
+it when Discord shows a message that the outbox still calls `ambiguous`, or when
+a message was rejected and should be retried later.
+
+`publish` refuses to run without `--confirm`, refuses an unarmed publication,
+refuses a missing production webhook and refuses to repeat an edition that is
+already `published`. `test-webhook` only ever uses
+`publication.discord.test_webhook_env`; the production URL is never used.
+
+## Recovery
+
+On startup `PublishingService.recover_startup()`:
+
+1. marks every `sending` message `ambiguous`;
+2. finalizes editions left in `publishing`.
+
+No message is sent by recovery itself. Phase 4 provides the recovery primitives;
+phase 5 adds the scheduled path, including the rule that a restart before the
+recovery deadline may deliver today's armed edition while a restart at or after
+12:00 records it as missed and sends nothing automatically.

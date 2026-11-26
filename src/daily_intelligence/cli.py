@@ -18,6 +18,7 @@ import sys
 import threading
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -43,9 +44,21 @@ from daily_intelligence.errors import (
     StorageError,
 )
 from daily_intelligence.logging_setup import configure_logging
+from daily_intelligence.services.editions import EditionService, parse_edition_date
+from daily_intelligence.services.publishing import (
+    RECONCILE_STATUSES,
+    PublishingService,
+    send_test_webhook,
+)
 from daily_intelligence.utils.clock import SystemClock
 from daily_intelligence.utils.netguard import validate_url
-from daily_intelligence.utils.timeutil import format_utc, parse_utc
+from daily_intelligence.utils.timeutil import (
+    at_local_time,
+    format_utc,
+    local_date_of,
+    parse_time_of_day,
+    parse_utc,
+)
 
 EXIT_OK = 0
 EXIT_FAILURE = 1
@@ -111,6 +124,41 @@ def build_parser() -> argparse.ArgumentParser:
     explain.add_argument("article_id", help="article id from list-articles")
     explain.add_argument("--json", action="store_true", help="machine-readable output")
 
+    preview = subparsers.add_parser(
+        "preview", help="render a digest locally without sending anything"
+    )
+    preview.add_argument("--date", default=None, help="edition date YYYY-MM-DD (default: today)")
+    preview.add_argument("--json", action="store_true", help="machine-readable output")
+
+    publish = subparsers.add_parser(
+        "publish", help="deliver a prepared edition to the production webhook"
+    )
+    publish.add_argument("--date", required=True, help="edition date YYYY-MM-DD")
+    publish.add_argument("--confirm", action="store_true", help="required: actually send")
+    publish.add_argument("--json", action="store_true", help="machine-readable output")
+
+    test_webhook = subparsers.add_parser(
+        "test-webhook", help="send one message to the test webhook only"
+    )
+    test_webhook.add_argument("--confirm", action="store_true", help="required: actually send")
+    test_webhook.add_argument("--json", action="store_true", help="machine-readable output")
+
+    show = subparsers.add_parser("show-edition", help="show a frozen edition and its outbox")
+    show.add_argument("edition_date", help="edition date YYYY-MM-DD")
+    show.add_argument("--json", action="store_true", help="machine-readable output")
+
+    reconcile = subparsers.add_parser(
+        "reconcile-delivery", help="record an operator decision for one delivery message"
+    )
+    reconcile.add_argument("message_id", help="delivery message id")
+    reconcile.add_argument(
+        "--status",
+        required=True,
+        choices=RECONCILE_STATUSES,
+        help="new state for the message",
+    )
+    reconcile.add_argument("--json", action="store_true", help="machine-readable output")
+
     subparsers.add_parser("run", help="run the scheduler until SIGTERM")
 
     return parser
@@ -133,6 +181,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         level=args.log_level or config.settings.logging.level,
         fmt=args.log_format or config.settings.logging.format,
         version=__version__,
+        stream=sys.stderr if getattr(args, "json", False) else None,
     )
 
     handlers = {
@@ -143,6 +192,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         "validate-feeds": _cmd_validate_feeds,
         "list-articles": _cmd_list_articles,
         "explain-score": _cmd_explain_score,
+        "preview": _cmd_preview,
+        "publish": _cmd_publish,
+        "test-webhook": _cmd_test_webhook,
+        "show-edition": _cmd_show_edition,
+        "reconcile-delivery": _cmd_reconcile_delivery,
         "run": _cmd_run,
     }
     handler = handlers[args.command]
@@ -653,6 +707,254 @@ def _cmd_explain_score(args: argparse.Namespace, config: Configuration) -> int:
 
 
 # ---------------------------------------------------------------------------
+# preview / publish / test-webhook / show-edition / reconcile-delivery
+# ---------------------------------------------------------------------------
+
+
+def _preview_instant(config: Configuration, edition_date: str | None) -> tuple[str, datetime]:
+    today = local_date_of(SystemClock().now(), config.timezone)
+    if edition_date is None:
+        day = today
+    else:
+        try:
+            day = parse_edition_date(edition_date)
+        except ValueError as exc:
+            raise OperatorError(str(exc)) from exc
+    if day > today:
+        raise OperatorError("cannot preview or publish a future edition date")
+    if day == today:
+        now = SystemClock().now()
+    else:
+        now = at_local_time(
+            day,
+            parse_time_of_day(config.settings.scheduler.publication_time),
+            config.timezone,
+        )
+    return day.isoformat(), now
+
+
+def _print_preview(view: Any) -> None:
+    edition = view.edition
+    print(
+        f"Edition {edition['id']}  date={edition['edition_date']}  "
+        f"state={edition['state']}  stories={edition['story_count']}"
+    )
+    print(
+        f"  sources: {edition['source_healthy_count']} healthy, "
+        f"{edition['source_failed_count']} failed" + ("  (degraded)" if edition["degraded"] else "")
+    )
+    for message in view.messages:
+        kind = message.kind
+        suffix = f" category={message.category_id}" if message.category_id else ""
+        print(f"\n--- message {message.message_index} ({kind}{suffix}) ---")
+        print(message.payload.get("content", ""))
+        for embed in message.payload.get("embeds", []):
+            print(f"  • {embed.get('title', '')}")
+            if embed.get("url"):
+                print(f"    {embed['url']}")
+            for field in embed.get("fields", []):
+                print(f"    {field['name']}: {field['value']}")
+            if embed.get("description"):
+                print(f"    {embed['description']}")
+
+
+def _cmd_preview(args: argparse.Namespace, config: Configuration) -> int:
+    _require_existing_database(config)
+    date_text, now = _preview_instant(config, args.date)
+    database = _open_database(config)
+    try:
+        database.assert_current()
+        repository = Repository(database)
+        view = EditionService(config, repository).preview(now=now, edition_date=date_text)
+        frozen = repository.edition_by_date(date_text) is not None
+    finally:
+        database.close()
+
+    if args.json:
+        _print_json(
+            {
+                "frozen": frozen,
+                "edition": view.edition,
+                "messages": [
+                    {
+                        "message_index": message.message_index,
+                        "kind": message.kind,
+                        "category_id": message.category_id,
+                        "payload": message.payload,
+                        "payload_hash": message.payload_hash,
+                    }
+                    for message in view.messages
+                ],
+            }
+        )
+        return EXIT_OK
+
+    print(
+        "Preview only; nothing was sent." + (" This edition is already frozen." if frozen else "")
+    )
+    _print_preview(view)
+    return EXIT_OK
+
+
+def _cmd_publish(args: argparse.Namespace, config: Configuration) -> int:
+    _require_existing_database(config)
+    date_text, now = _preview_instant(config, args.date)
+    secrets = resolve_secrets(config)
+    database = _open_database(config, migrate=True)
+    try:
+        repository = Repository(database)
+        report = PublishingService(config, repository, secrets).publish_edition(
+            date_text, confirm=args.confirm, now=now
+        )
+    finally:
+        database.close()
+
+    if args.json:
+        _print_json(report.to_dict())
+    else:
+        print(
+            f"Edition {report.edition_id} ({report.edition_date}) -> {report.state}\n"
+            f"  confirmed : {report.confirmed}\n"
+            f"  ambiguous : {report.ambiguous}\n"
+            f"  failed    : {report.failed}\n"
+            f"  retryable : {report.retryable}\n"
+            f"  pending   : {report.pending}\n"
+            f"  attempts  : {report.attempts}"
+        )
+        if report.state != "published":
+            print(
+                "  not fully delivered; inspect 'show-edition' and use "
+                "'reconcile-delivery' for ambiguous messages"
+            )
+    return EXIT_OK if report.state == "published" else EXIT_FAILURE
+
+
+def _cmd_test_webhook(args: argparse.Namespace, config: Configuration) -> int:
+    secrets = resolve_secrets(config)
+    result = send_test_webhook(config, secrets, confirm=args.confirm)
+    payload = {
+        "outcome": result.outcome,
+        "status_code": result.status_code,
+        "discord_message_id": result.discord_message_id,
+        "error": result.error_message,
+    }
+    if args.json:
+        _print_json(payload)
+    else:
+        print(
+            f"test-webhook: {result.outcome}"
+            + (f" (status {result.status_code})" if result.status_code else "")
+        )
+        if result.error_message:
+            print(f"  {result.error_message}")
+    return EXIT_OK if result.outcome == "confirmed" else EXIT_FAILURE
+
+
+def _cmd_show_edition(args: argparse.Namespace, config: Configuration) -> int:
+    _require_existing_database(config)
+    try:
+        date_text = parse_edition_date(args.edition_date).isoformat()
+    except ValueError as exc:
+        raise OperatorError(str(exc)) from exc
+    database = _open_database(config)
+    try:
+        database.assert_current()
+        repository = Repository(database)
+        view = EditionService(config, repository).load(date_text)
+        if view is None:
+            raise DailyIntelligenceError(f"no edition found for {date_text}")
+        messages = repository.outbox(str(view.edition["id"]))
+        attempts = {
+            str(message["id"]): len(repository.delivery_attempts(str(message["id"])))
+            for message in messages
+        }
+    finally:
+        database.close()
+
+    if args.json:
+        _print_json(
+            {
+                "edition": view.edition,
+                "articles": list(view.articles),
+                "messages": [
+                    {
+                        "id": message["id"],
+                        "message_index": message["message_index"],
+                        "kind": message["kind"],
+                        "category_id": message["category_id"],
+                        "state": message["state"],
+                        "attempt_count": message["attempt_count"],
+                        "discord_message_id": message["discord_message_id"],
+                        "last_error": message["last_error"],
+                        "attempts_recorded": attempts.get(str(message["id"]), 0),
+                    }
+                    for message in messages
+                ],
+            }
+        )
+        return EXIT_OK
+
+    edition = view.edition
+    print(f"Edition {edition['id']}  date={edition['edition_date']}  state={edition['state']}")
+    print(
+        f"  stories={edition['story_count']}  "
+        f"sources={edition['source_healthy_count']} healthy / "
+        f"{edition['source_failed_count']} failed" + ("  (degraded)" if edition["degraded"] else "")
+    )
+    print(f"  prepared={edition['prepared_at']}  scheduled={edition['scheduled_publish_at']}")
+    if edition["published_at"]:
+        print(f"  published={edition['published_at']}")
+    print("  messages:")
+    for message in messages:
+        print(
+            f"    {int(message['message_index']):>2} {message['kind']:<8} "
+            f"{message['category_id'] or '-'!s:<14} {message['state']:<10} "
+            f"attempts={message['attempt_count']} "
+            f"recorded={attempts.get(str(message['id']), 0)}"
+            + (f" discord={message['discord_message_id']}" if message["discord_message_id"] else "")
+        )
+        if message["last_error"]:
+            print(f"       error: {message['last_error']}")
+    print("  stories:")
+    for article in view.articles:
+        print(
+            f"    [{article['category_id']}] {article['rank']}. "
+            f"{article['title_snapshot']}  ({article['source_name_snapshot']}, "
+            f"score {float(article['score']):.1f})"
+        )
+    return EXIT_OK
+
+
+def _cmd_reconcile_delivery(args: argparse.Namespace, config: Configuration) -> int:
+    _require_existing_database(config)
+    secrets = resolve_secrets(config)
+    database = _open_database(config)
+    try:
+        repository = Repository(database)
+        result = PublishingService(config, repository, secrets).reconcile(
+            args.message_id, args.status
+        )
+    finally:
+        database.close()
+
+    payload = {
+        "message_id": result.message_id,
+        "previous_state": result.previous_state,
+        "state": result.state,
+        "edition_id": result.edition_id,
+        "edition_state": result.edition_state,
+    }
+    if args.json:
+        _print_json(payload)
+    else:
+        print(
+            f"{result.message_id}: {result.previous_state} -> {result.state} "
+            f"(edition {result.edition_id} is now {result.edition_state})"
+        )
+    return EXIT_OK
+
+
+# ---------------------------------------------------------------------------
 # run
 # ---------------------------------------------------------------------------
 
@@ -666,6 +968,14 @@ def _cmd_run(args: argparse.Namespace, config: Configuration) -> int:
     database = _open_database(config, migrate=True)
     repository = Repository(database)
     repository.sync_sources(config.sources)
+    secrets = resolve_secrets(config)
+    recovered = PublishingService(config, repository, secrets).recover_startup()
+    if recovered:
+        print(
+            f"recovered {recovered} interrupted delivery message(s) as ambiguous; "
+            "use reconcile-delivery to resolve them",
+            file=sys.stderr,
+        )
     stop = threading.Event()
 
     def _handle_signal(signum: int, _frame: object) -> None:

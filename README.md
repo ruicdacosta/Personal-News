@@ -47,6 +47,7 @@ docs/                     specification, architecture, operations
 | `docs/DISCORD_SETUP.md` | webhook creation, preview, arming, recovery |
 | `docs/RSS_SOURCES.md` | verified feed inventory with evidence |
 | `docs/RANKING_ALGORITHM.md` | formulas, thresholds, tuning |
+| `docs/DELIVERY.md` | edition freezing, payload limits, outbox, retries, recovery |
 | `docs/SECURITY.md` | threat model and residual risk |
 | `docs/TROUBLESHOOTING.md` | operational runbook |
 | `docs/BACKUP_RESTORE.md` | backup and restore procedure |

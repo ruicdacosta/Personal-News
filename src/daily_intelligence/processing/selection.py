@@ -27,6 +27,7 @@ class SelectionCandidate:
     article: ArticleRecord
     category: CategoryConfig
     score: ArticleScore
+    alternate_urls: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -38,6 +39,7 @@ class SelectedStory:
     rank: int
     score: float
     reason: str | None
+    alternate_urls: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -176,6 +178,7 @@ def select_stories(
                     reason=(
                         "diversity_fallback" if candidate.cluster_id in fallback_clusters else None
                     ),
+                    alternate_urls=candidate.alternate_urls,
                 )
             )
     stories.sort(key=lambda story: (story.category_order, story.rank))

@@ -15,7 +15,7 @@ Updated at every milestone. `docs/IMPLEMENTATION_SPEC.md` is the contract.
 | 1 | package, CLI, validated config, SQLite migrations, logging, Docker, CI skeleton | done |
 | 2 | HTTP fetcher, RSS/Atom parsing, persistence, feed validation, verified inventory | done |
 | 3 | classification, dedup, clustering, ranking, selection, explanations | done |
-| 4 | immutable editions, preview, Discord formatting, outbox, recovery | not started |
+| 4 | immutable editions, preview, Discord formatting, outbox, recovery | done |
 | 5 | scheduler, reconciliation, DST, retention, backup | not started |
 | 6 | security review, acceptance matrix, Docker smoke, docs | not started |
 | 7 | final review and handoff | not started |
@@ -57,6 +57,11 @@ is recorded below.
 | D16 | Novelty compares `first_seen_at` with the latest collection run start | grounded in stored state rather than a magic "recent" window; deterministic and explainable | yes |
 | D17 | A cluster contributes only categories accepted for its chosen representative | guarantees one article per story without a second assignment pass; keeps explanations consistent with the displayed article | yes |
 | D18 | Derived clusters are replaced on every processing run | clusters describe the current candidate window; retaining stale ones would confuse `explain-score` and future edition assembly | yes |
+| D19 | An edition id is `date-sha256(alias\|date)[:8]`, unique per destination alias and local date | makes the same edition reproducible across restarts while allowing a future second destination without collisions | yes |
+| D20 | The outbox stores canonical payload JSON plus a SHA-256 hash, and publishing verifies the stored payload against that hash | detects database tampering and preserves the frozen payload even if configuration changes after preparation | yes |
+| D21 | Delivery outcomes are classified conservatively: connect failures and `429` are retryable; uncertain `5xx`, read timeouts and crashes during send are ambiguous | never auto-resends a message that may already be visible in Discord; the operator resolves ambiguity explicitly | yes |
+| D22 | Retry backoff is exponential with jitter derived from the message id and attempt number | avoids thundering herds without introducing non-determinism in tests or run-to-run payload hashes | yes |
+| D23 | `preview` may refresh derived processing state but never writes editions, history or outbox rows | gives an accurate local rendering without changing what a later scheduled publication would send | yes |
 
 ## Verification evidence
 
@@ -85,6 +90,16 @@ is recorded below.
 | 2026-11-26 | clustering | `pytest tests/unit/test_clustering.py` | exact title, URL, fuzzy, TF-IDF, window and determinism covered |
 | 2026-11-26 | scoring/selection | `pytest tests/unit/test_scoring.py tests/unit/test_selection.py` | formula, half-life, caps, diversity fallback, history and ties covered |
 | 2026-11-26 | processing pipeline | `pytest tests/integration/test_processing.py` | persistence, determinism, history suppression and `explain-score` CLI covered |
+| 2026-11-26 | phase 4 lint | `ruff check src tests` | all checks passed |
+| 2026-11-26 | phase 4 format | `ruff format --check src tests` | 64 files already formatted |
+| 2026-11-26 | phase 4 types | `mypy src` | success, 35 source files |
+| 2026-11-26 | phase 4 tests | `pytest` | 286 passed in 11.82 s |
+| 2026-11-26 | Discord payloads | `pytest tests/unit/test_discord_payloads.py` | escaping, links, header counts, 2,000/10/6,000 limits, splitting, truncation and hash stability covered |
+| 2026-11-26 | Discord client | `pytest tests/unit/test_discord_client.py` | `wait=true`, 2xx, 429, 5xx, 4xx, connect error, read timeout and URL-redaction paths covered |
+| 2026-11-26 | edition freeze | `pytest tests/integration/test_editions.py` | idempotency, snapshots, history, alternate links, preview isolation and empty edition covered |
+| 2026-11-26 | delivery state machine | `pytest tests/integration/test_publishing.py` | confirmed, partial, ambiguous, retry, retry exhaustion, crash recovery, reconciliation and outbox tampering covered |
+| 2026-11-26 | delivery CLI | `pytest tests/integration/test_delivery_cli.py` | preview side effects, show-edition, reconcile and refusal exit codes covered |
+| 2026-11-26 | CLI smoke | `preview --date 2026-11-25`, `publish` without `--confirm`, `test-webhook` without `--confirm` | preview rendered an empty edition; both refusals exit 3 |
 | 2026-11-25 | dev image | `docker build --target dev -t daily-intelligence-dev .` | built |
 | 2026-11-25 | runtime image | `docker build --target runtime -t daily-intelligence:0.1.0 .` | built |
 | 2026-11-25 | non-root | `docker run --rm --entrypoint id daily-intelligence:0.1.0 -u` | `10001` |

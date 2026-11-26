@@ -60,3 +60,18 @@ All notable changes to this project are documented here. The format follows
 - Greedy selection with per-category, per-source and per-edition caps, history
   suppression, one appearance per story and an auditable diversity fallback.
 - `explain-score` CLI command and `docs/RANKING_ALGORITHM.md`.
+- Immutable edition freezing: deterministic edition ids, per-story snapshots,
+  history rows, source-health counts and an outbox persisted before any send.
+- Discord payload builder with Markdown escaping, safe links, alternate-source
+  links, header/category layout and enforced content, embed-count and embed-text
+  limits.
+- Injectable Discord webhook client classifying confirmed, retryable, ambiguous
+  and failed outcomes; `allowed_mentions` disabled and `wait=true` used.
+- Durable delivery outbox with payload hashes, bounded exponential backoff,
+  `Retry-After`, crash recovery that marks interrupted sends ambiguous, and
+  operator reconciliation.
+- `preview`, `publish`, `test-webhook`, `show-edition` and `reconcile-delivery`
+  CLI commands; preview never writes delivery history and publishing requires
+  `--confirm`.
+- `docs/DELIVERY.md`: edition freezing, payload limits, delivery states, retries
+  and recovery.

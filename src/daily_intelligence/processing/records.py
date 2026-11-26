@@ -31,6 +31,7 @@ class ArticleRecord:
     source_name: str
     source_weight: float
     source_categories: tuple[str, ...]
+    original_url: str = ""
 
     @property
     def fingerprint(self) -> str:

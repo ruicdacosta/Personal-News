@@ -559,7 +559,8 @@ class Repository:
                 """
             WITH ranked AS (
                 SELECT a.id, a.title, a.normalized_title, a.title_hash,
-                       a.canonical_url, a.canonical_url_hash, a.description_text,
+                       a.canonical_url, a.canonical_url_hash, a.original_url,
+                       a.description_text,
                        a.published_at, a.first_seen_at, a.language, a.is_preprint,
                        s.id AS source_id, s.name AS source_name,
                        s.weight AS source_weight, s.categories_json,
@@ -607,6 +608,7 @@ class Repository:
                     source_name=str(row["source_name"]),
                     source_weight=float(row["source_weight"]),
                     source_categories=categories,
+                    original_url=str(row["original_url"]),
                 )
             )
         return tuple(articles)
@@ -839,6 +841,329 @@ class Repository:
             .fetchone()
         )
         return dict(row) if row else None
+
+    def edition_for(self, destination_alias: str, edition_date: str) -> dict[str, Any] | None:
+        row = (
+            self.db.connect()
+            .execute(
+                "SELECT * FROM editions WHERE destination_alias = ? AND edition_date = ?",
+                (destination_alias, edition_date),
+            )
+            .fetchone()
+        )
+        return dict(row) if row else None
+
+    def insert_edition(
+        self,
+        edition: dict[str, Any],
+        *,
+        articles: Sequence[dict[str, Any]],
+        history: Sequence[dict[str, Any]],
+    ) -> bool:
+        """Insert an edition and its immutable snapshots. False if it already exists."""
+        with self.db.transaction() as connection:
+            cursor = connection.execute(
+                """
+                INSERT OR IGNORE INTO editions (
+                    id, edition_date, destination, destination_alias, cutoff_at,
+                    prepared_at, scheduled_publish_at, published_at, state,
+                    story_count, article_count, source_healthy_count,
+                    source_failed_count, degraded, config_version, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    edition["id"],
+                    edition["edition_date"],
+                    edition["destination"],
+                    edition["destination_alias"],
+                    edition["cutoff_at"],
+                    edition["prepared_at"],
+                    edition["scheduled_publish_at"],
+                    edition.get("published_at"),
+                    edition["state"],
+                    edition["story_count"],
+                    edition["article_count"],
+                    edition["source_healthy_count"],
+                    edition["source_failed_count"],
+                    edition["degraded"],
+                    edition["config_version"],
+                    edition["created_at"],
+                    edition["updated_at"],
+                ),
+            )
+            if cursor.rowcount == 0:
+                return False
+            for article in articles:
+                connection.execute(
+                    """
+                    INSERT INTO edition_articles (
+                        edition_id, article_id, category_id, rank, score,
+                        title_snapshot, url_snapshot, source_name_snapshot,
+                        published_at_snapshot, excerpt_snapshot, language,
+                        is_preprint, alternate_links_json
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        edition["id"],
+                        article.get("article_id"),
+                        article["category_id"],
+                        article["rank"],
+                        article["score"],
+                        article["title_snapshot"],
+                        article["url_snapshot"],
+                        article["source_name_snapshot"],
+                        article.get("published_at_snapshot"),
+                        article.get("excerpt_snapshot"),
+                        article.get("language"),
+                        article["is_preprint"],
+                        article.get("alternate_links_json"),
+                    ),
+                )
+            for item in history:
+                connection.execute(
+                    """
+                    INSERT OR REPLACE INTO story_history (
+                        fingerprint, article_id, edition_date, category_id, title, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        item["fingerprint"],
+                        item["article_id"],
+                        item["edition_date"],
+                        item["category_id"],
+                        item["title"],
+                        item["created_at"],
+                    ),
+                )
+        return True
+
+    def edition_articles(self, edition_id: str) -> tuple[dict[str, Any], ...]:
+        rows = (
+            self.db.connect()
+            .execute(
+                """
+                SELECT * FROM edition_articles WHERE edition_id = ?
+                ORDER BY category_id, rank, id
+                """,
+                (edition_id,),
+            )
+            .fetchall()
+        )
+        return tuple(dict(row) for row in rows)
+
+    def set_edition_state(
+        self,
+        edition_id: str,
+        *,
+        state: str,
+        now: datetime,
+        published_at: datetime | None = None,
+    ) -> None:
+        with self.db.transaction() as connection:
+            connection.execute(
+                """
+                UPDATE editions SET state = ?, published_at = COALESCE(?, published_at),
+                    updated_at = ?
+                WHERE id = ?
+                """,
+                (
+                    state,
+                    format_utc(published_at) if published_at else None,
+                    format_utc(now),
+                    edition_id,
+                ),
+            )
+
+    def source_health_counts(self) -> tuple[int, int]:
+        """Return ``(healthy, failed)`` for enabled sources."""
+        row = (
+            self.db.connect()
+            .execute(
+                """
+            SELECT
+                SUM(CASE WHEN h.last_success_at IS NOT NULL AND h.consecutive_failures = 0
+                         THEN 1 ELSE 0 END) AS healthy,
+                SUM(CASE WHEN h.consecutive_failures > 0 THEN 1 ELSE 0 END) AS failed
+            FROM sources s
+            LEFT JOIN source_health h ON h.source_id = s.id
+            WHERE s.enabled = 1
+            """
+            )
+            .fetchone()
+        )
+        return int(row["healthy"] or 0), int(row["failed"] or 0)
+
+    def insert_outbox(
+        self, edition_id: str, messages: Sequence[dict[str, Any]], *, now: datetime
+    ) -> tuple[dict[str, Any], ...]:
+        """Insert pending messages once; existing rows are never rewritten."""
+        now_text = format_utc(now)
+        with self.db.transaction() as connection:
+            for message in messages:
+                connection.execute(
+                    """
+                    INSERT OR IGNORE INTO delivery_messages (
+                        id, edition_id, message_index, kind, category_id, payload_json,
+                        payload_hash, state, discord_message_id, attempt_count,
+                        next_attempt_at, last_error, created_at, updated_at, sent_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', NULL, 0, NULL, NULL, ?, ?, NULL)
+                    """,
+                    (
+                        message["id"],
+                        edition_id,
+                        message["message_index"],
+                        message["kind"],
+                        message.get("category_id"),
+                        message["payload_json"],
+                        message["payload_hash"],
+                        now_text,
+                        now_text,
+                    ),
+                )
+        return self.outbox(edition_id)
+
+    def outbox(self, edition_id: str) -> tuple[dict[str, Any], ...]:
+        rows = (
+            self.db.connect()
+            .execute(
+                """
+                SELECT * FROM delivery_messages WHERE edition_id = ?
+                ORDER BY message_index
+                """,
+                (edition_id,),
+            )
+            .fetchall()
+        )
+        return tuple(dict(row) for row in rows)
+
+    def message_by_id(self, message_id: str) -> dict[str, Any] | None:
+        row = (
+            self.db.connect()
+            .execute("SELECT * FROM delivery_messages WHERE id = ?", (message_id,))
+            .fetchone()
+        )
+        return dict(row) if row else None
+
+    def update_message(
+        self,
+        message_id: str,
+        *,
+        state: str,
+        now: datetime,
+        discord_message_id: str | None = None,
+        next_attempt_at: datetime | None = None,
+        last_error: str | None = None,
+        increment_attempts: bool = False,
+        sent_at: datetime | None = None,
+    ) -> None:
+        with self.db.transaction() as connection:
+            connection.execute(
+                """
+                UPDATE delivery_messages SET
+                    state = ?,
+                    discord_message_id = COALESCE(?, discord_message_id),
+                    next_attempt_at = ?,
+                    last_error = ?,
+                    attempt_count = attempt_count + ?,
+                    updated_at = ?,
+                    sent_at = COALESCE(?, sent_at)
+                WHERE id = ?
+                """,
+                (
+                    state,
+                    discord_message_id,
+                    format_utc(next_attempt_at) if next_attempt_at else None,
+                    last_error,
+                    1 if increment_attempts else 0,
+                    format_utc(now),
+                    format_utc(sent_at) if sent_at else None,
+                    message_id,
+                ),
+            )
+
+    def record_attempt(
+        self,
+        message_id: str,
+        *,
+        attempt_number: int,
+        outcome: str,
+        started_at: datetime,
+        finished_at: datetime,
+        status_code: int | None = None,
+        error_class: str | None = None,
+        error_message: str | None = None,
+        retry_after_seconds: float | None = None,
+    ) -> None:
+        with self.db.transaction() as connection:
+            connection.execute(
+                """
+                INSERT INTO delivery_attempts (
+                    message_id, attempt_number, attempted_at, finished_at, outcome,
+                    status_code, error_class, error_message, retry_after_seconds
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    message_id,
+                    attempt_number,
+                    format_utc(started_at),
+                    format_utc(finished_at),
+                    outcome,
+                    status_code,
+                    error_class,
+                    error_message,
+                    retry_after_seconds,
+                ),
+            )
+
+    def editions_in_states(self, states: Sequence[str]) -> tuple[dict[str, Any], ...]:
+        if not states:
+            return ()
+        placeholders = ", ".join("?" for _ in states)
+        rows = (
+            self.db.connect()
+            .execute(
+                f"""
+                SELECT * FROM editions
+                WHERE state IN ({placeholders})
+                ORDER BY edition_date, destination_alias
+                """,  # noqa: S608 - placeholders are generated, values parameterised
+                tuple(states),
+            )
+            .fetchall()
+        )
+        return tuple(dict(row) for row in rows)
+
+    def messages_in_states(self, states: Sequence[str]) -> tuple[dict[str, Any], ...]:
+        if not states:
+            return ()
+        placeholders = ", ".join("?" for _ in states)
+        rows = (
+            self.db.connect()
+            .execute(
+                f"""
+                SELECT * FROM delivery_messages
+                WHERE state IN ({placeholders})
+                ORDER BY edition_id, message_index
+                """,  # noqa: S608 - placeholders are generated, values parameterised
+                tuple(states),
+            )
+            .fetchall()
+        )
+        return tuple(dict(row) for row in rows)
+
+    def delivery_attempts(self, message_id: str) -> tuple[dict[str, Any], ...]:
+        rows = (
+            self.db.connect()
+            .execute(
+                """
+                SELECT * FROM delivery_attempts WHERE message_id = ?
+                ORDER BY attempt_number, id
+                """,
+                (message_id,),
+            )
+            .fetchall()
+        )
+        return tuple(dict(row) for row in rows)
 
     def delivery_state_counts(self) -> dict[str, int]:
         rows = (
