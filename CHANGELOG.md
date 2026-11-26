@@ -48,3 +48,15 @@ All notable changes to this project are documented here. The format follows
   verification) and `list-articles`.
 - `docs/RSS_SOURCES.md`: verified inventory of 41 feeds, rejected candidates and
   known endpoint quirks.
+- Deterministic classification: feed-category priors plus weighted, bilingual,
+  accent-insensitive phrase matching, negative keywords, global exclusions and
+  stored explanations.
+- Scoring with normalised weights over relevance, freshness, editorial source
+  preference, personal interest and novelty; component values and reasons are
+  persisted.
+- Story clustering by canonical URL, exact title, RapidFuzz title similarity and
+  pure-Python TF-IDF cosine, with bounded member comparison and deterministic
+  cluster ids and representatives.
+- Greedy selection with per-category, per-source and per-edition caps, history
+  suppression, one appearance per story and an auditable diversity fallback.
+- `explain-score` CLI command and `docs/RANKING_ALGORITHM.md`.

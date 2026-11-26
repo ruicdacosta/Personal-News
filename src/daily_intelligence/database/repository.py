@@ -13,8 +13,12 @@ from typing import Any
 from daily_intelligence.configuration import SourceConfig
 from daily_intelligence.database.db import Database
 from daily_intelligence.processing.articles import NormalizedArticle
+from daily_intelligence.processing.classification import CategoryClassification
+from daily_intelligence.processing.clustering import StoryCluster
+from daily_intelligence.processing.records import ArticleRecord
+from daily_intelligence.processing.scoring import ArticleScore
 from daily_intelligence.utils.clock import Clock, SystemClock
-from daily_intelligence.utils.timeutil import format_utc
+from daily_intelligence.utils.timeutil import format_utc, parse_utc
 
 
 @dataclass(frozen=True)
@@ -539,6 +543,281 @@ class Repository:
         parameters.append(bounded)
         rows = self.db.connect().execute(sql, tuple(parameters)).fetchall()
         return tuple(dict(row) for row in rows)
+
+    # -- processing inputs --------------------------------------------------
+
+    def candidate_articles(self, *, since: datetime, limit: int) -> tuple[ArticleRecord, ...]:
+        """Articles first seen since ``since``, one row per article.
+
+        When a story has several occurrences, the highest-weight source wins
+        (ties by source id), so scoring does not depend on insertion order.
+        """
+        bounded = max(1, min(int(limit), 5000))
+        rows = (
+            self.db.connect()
+            .execute(
+                """
+            WITH ranked AS (
+                SELECT a.id, a.title, a.normalized_title, a.title_hash,
+                       a.canonical_url, a.canonical_url_hash, a.description_text,
+                       a.published_at, a.first_seen_at, a.language, a.is_preprint,
+                       s.id AS source_id, s.name AS source_name,
+                       s.weight AS source_weight, s.categories_json,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY a.id ORDER BY s.weight DESC, s.id
+                       ) AS rn
+                FROM articles a
+                JOIN article_occurrences o ON o.article_id = a.id
+                JOIN sources s ON s.id = o.source_id
+                WHERE a.first_seen_at >= ?
+            )
+            SELECT * FROM ranked WHERE rn = 1
+            ORDER BY first_seen_at DESC, id
+            LIMIT ?
+            """,
+                (format_utc(since), bounded),
+            )
+            .fetchall()
+        )
+        articles: list[ArticleRecord] = []
+        for row in rows:
+            try:
+                categories = tuple(str(item) for item in json.loads(row["categories_json"]))
+            except (TypeError, ValueError):
+                categories = ()
+            published_at = (
+                parse_utc(row["published_at"])
+                if row["published_at"]
+                else parse_utc(row["first_seen_at"])
+            )
+            articles.append(
+                ArticleRecord(
+                    id=str(row["id"]),
+                    title=str(row["title"]),
+                    normalized_title=str(row["normalized_title"]),
+                    title_hash=str(row["title_hash"]),
+                    canonical_url=str(row["canonical_url"]),
+                    canonical_url_hash=str(row["canonical_url_hash"]),
+                    description_text=row["description_text"],
+                    published_at=published_at,
+                    first_seen_at=parse_utc(row["first_seen_at"]),
+                    language=row["language"],
+                    is_preprint=bool(row["is_preprint"]),
+                    source_id=str(row["source_id"]),
+                    source_name=str(row["source_name"]),
+                    source_weight=float(row["source_weight"]),
+                    source_categories=categories,
+                )
+            )
+        return tuple(articles)
+
+    def latest_collection_started_at(self) -> datetime | None:
+        row = (
+            self.db.connect()
+            .execute("SELECT started_at FROM collection_runs ORDER BY started_at DESC LIMIT 1")
+            .fetchone()
+        )
+        return parse_utc(row["started_at"]) if row else None
+
+    def suppressed_fingerprints(self, *, since_edition_date: str) -> frozenset[str]:
+        rows = (
+            self.db.connect()
+            .execute(
+                "SELECT fingerprint FROM story_history WHERE edition_date >= ?",
+                (since_edition_date,),
+            )
+            .fetchall()
+        )
+        return frozenset(str(row["fingerprint"]) for row in rows)
+
+    # -- processing outputs -------------------------------------------------
+
+    def save_classifications(
+        self,
+        classifications: Sequence[CategoryClassification],
+        *,
+        config_version: str,
+        now: datetime,
+    ) -> None:
+        now_text = format_utc(now)
+        with self.db.transaction() as connection:
+            for item in classifications:
+                connection.execute(
+                    """
+                    INSERT INTO article_categories (
+                        article_id, category_id, relevance, decision, reason,
+                        matched_terms, config_version, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT (article_id, category_id) DO UPDATE SET
+                        relevance = excluded.relevance,
+                        decision = excluded.decision,
+                        reason = excluded.reason,
+                        matched_terms = excluded.matched_terms,
+                        config_version = excluded.config_version,
+                        created_at = excluded.created_at
+                    """,
+                    (
+                        item.article_id,
+                        item.category_id,
+                        item.relevance,
+                        item.decision,
+                        item.reason,
+                        json.dumps(
+                            {
+                                "positive": list(item.matched_terms),
+                                "negative": list(item.negative_terms),
+                            },
+                            sort_keys=True,
+                        ),
+                        config_version,
+                        now_text,
+                    ),
+                )
+
+    def save_scores(
+        self,
+        scores: Sequence[ArticleScore],
+        *,
+        config_version: str,
+        now: datetime,
+    ) -> None:
+        now_text = format_utc(now)
+        with self.db.transaction() as connection:
+            for item in scores:
+                connection.execute(
+                    """
+                    INSERT INTO article_scores (
+                        article_id, category_id, relevance, freshness, source_quality,
+                        interest, novelty, score, components_json, reasons_json,
+                        config_version, computed_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT (article_id, category_id) DO UPDATE SET
+                        relevance = excluded.relevance,
+                        freshness = excluded.freshness,
+                        source_quality = excluded.source_quality,
+                        interest = excluded.interest,
+                        novelty = excluded.novelty,
+                        score = excluded.score,
+                        components_json = excluded.components_json,
+                        reasons_json = excluded.reasons_json,
+                        config_version = excluded.config_version,
+                        computed_at = excluded.computed_at
+                    """,
+                    (
+                        item.article_id,
+                        item.category_id,
+                        item.components["relevance"],
+                        item.components["freshness"],
+                        item.components["source_quality"],
+                        item.components["interest"],
+                        item.components["novelty"],
+                        item.score,
+                        json.dumps(item.components, sort_keys=True),
+                        json.dumps(list(item.reasons)),
+                        config_version,
+                        now_text,
+                    ),
+                )
+
+    def replace_clusters(
+        self,
+        clusters: Sequence[StoryCluster],
+        *,
+        category_by_cluster: dict[str, str],
+        now: datetime,
+    ) -> None:
+        """Replace the derived cluster tables with the latest processing result."""
+        now_text = format_utc(now)
+        with self.db.transaction() as connection:
+            connection.execute("DELETE FROM story_clusters")
+            for cluster in clusters:
+                category_id = category_by_cluster.get(cluster.id)
+                if category_id is None:
+                    continue
+                connection.execute(
+                    """
+                    INSERT INTO story_clusters (
+                        id, category_id, representative_article_id, member_count,
+                        evidence_json, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        cluster.id,
+                        category_id,
+                        cluster.representative_article_id,
+                        cluster.member_count,
+                        json.dumps(
+                            [
+                                {
+                                    "article_id": item.article_id,
+                                    "matched_article_id": item.matched_article_id,
+                                    "similarity": item.similarity,
+                                    "method": item.method,
+                                }
+                                for item in cluster.evidence
+                            ],
+                            sort_keys=True,
+                        ),
+                        now_text,
+                    ),
+                )
+                connection.execute(
+                    """
+                    INSERT INTO cluster_members (
+                        cluster_id, article_id, similarity, is_representative
+                    ) VALUES (?, ?, ?, ?)
+                    """,
+                    (
+                        cluster.id,
+                        cluster.representative_article_id,
+                        1.0,
+                        1,
+                    ),
+                )
+                for item in cluster.evidence:
+                    connection.execute(
+                        """
+                        INSERT OR REPLACE INTO cluster_members (
+                            cluster_id, article_id, similarity, is_representative
+                        ) VALUES (?, ?, ?, 0)
+                        """,
+                        (cluster.id, item.article_id, item.similarity),
+                    )
+
+    def explain_article(self, article_id: str) -> dict[str, Any] | None:
+        connection = self.db.connect()
+        article = connection.execute(
+            """
+            SELECT id, title, canonical_url, published_at, published_at_source,
+                   first_seen_at, language, is_preprint
+            FROM articles WHERE id = ?
+            """,
+            (article_id,),
+        ).fetchone()
+        if article is None:
+            return None
+        categories = connection.execute(
+            """
+            SELECT category_id, relevance, decision, reason, matched_terms
+            FROM article_categories WHERE article_id = ?
+            ORDER BY category_id
+            """,
+            (article_id,),
+        ).fetchall()
+        scores = connection.execute(
+            """
+            SELECT category_id, relevance, freshness, source_quality, interest,
+                   novelty, score, components_json, reasons_json, computed_at
+            FROM article_scores WHERE article_id = ?
+            ORDER BY category_id
+            """,
+            (article_id,),
+        ).fetchall()
+        return {
+            "article": dict(article),
+            "categories": [dict(row) for row in categories],
+            "scores": [dict(row) for row in scores],
+        }
 
     # -- editions and delivery ---------------------------------------------
 

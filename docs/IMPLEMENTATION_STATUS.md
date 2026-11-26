@@ -5,7 +5,7 @@ Updated at every milestone. `docs/IMPLEMENTATION_SPEC.md` is the contract.
 
 - Version: 0.1.0 (development)
 - Branch: `feat/daily-intelligence-mvp`
-- Last updated: 2026-11-25
+- Last updated: 2026-11-26
 
 ## Milestones
 
@@ -14,7 +14,7 @@ Updated at every milestone. `docs/IMPLEMENTATION_SPEC.md` is the contract.
 | 0 | repository baseline, ignore rules, spec, AGENTS, status | done |
 | 1 | package, CLI, validated config, SQLite migrations, logging, Docker, CI skeleton | done |
 | 2 | HTTP fetcher, RSS/Atom parsing, persistence, feed validation, verified inventory | done |
-| 3 | classification, dedup, clustering, ranking, selection, explanations | not started |
+| 3 | classification, dedup, clustering, ranking, selection, explanations | done |
 | 4 | immutable editions, preview, Discord formatting, outbox, recovery | not started |
 | 5 | scheduler, reconciliation, DST, retention, backup | not started |
 | 6 | security review, acceptance matrix, Docker smoke, docs | not started |
@@ -53,6 +53,10 @@ is recorded below.
 | D12 | Two lock files: `requirements.lock`, `requirements-dev.lock` | keeps pytest/ruff/mypy out of the runtime image while CI installs exactly what was tested | yes |
 | D13 | RSS 1.0 `dc:date` is treated as an updated timestamp, and normalisation falls back to it when no publication date exists | matches how `feedparser` exposes RDF and keeps `dw_world`/`nature` articles dateable without guessing | yes |
 | D14 | `is_update` reflects content changes only; a GUID-only change is provenance metadata | avoids flagging an unchanged story as a revision in the edition | yes |
+| D15 | Classification relevance is `0.55*prior + 0.45*keyword_score`, with `keyword_score = min(1, weighted_hits/2.5)` | gives feed associations a strong baseline while requiring real phrase evidence for cross-category placement; constants are documented and tested | yes |
+| D16 | Novelty compares `first_seen_at` with the latest collection run start | grounded in stored state rather than a magic "recent" window; deterministic and explainable | yes |
+| D17 | A cluster contributes only categories accepted for its chosen representative | guarantees one article per story without a second assignment pass; keeps explanations consistent with the displayed article | yes |
+| D18 | Derived clusters are replaced on every processing run | clusters describe the current candidate window; retaining stale ones would confuse `explain-score` and future edition assembly | yes |
 
 ## Verification evidence
 
@@ -73,6 +77,14 @@ is recorded below.
 | 2026-11-25 | feed fixtures | `pytest tests/unit/test_feed_parser.py` | RSS 2.0, Atom, RDF, Unicode, dates, empty, malformed, DTD all covered |
 | 2026-11-25 | CLI offline feed check | `python -m daily_intelligence validate-feeds` | 41 enabled, all verified, exit 0 |
 | 2026-11-25 | CLI listing | `list-articles` on migrated DB, then on missing DB | empty list exit 0; missing DB exit 1 with actionable message |
+| 2026-11-26 | phase 3 lint | `ruff check src tests` | all checks passed |
+| 2026-11-26 | phase 3 format | `ruff format --check src tests` | 55 files already formatted |
+| 2026-11-26 | phase 3 types | `mypy src` | success, 32 source files |
+| 2026-11-26 | phase 3 tests | `pytest` | 234 passed in 6.78 s |
+| 2026-11-26 | classification | `pytest tests/unit/test_classification.py` | priors, bilingual phrases, caps, negatives and exclusions covered |
+| 2026-11-26 | clustering | `pytest tests/unit/test_clustering.py` | exact title, URL, fuzzy, TF-IDF, window and determinism covered |
+| 2026-11-26 | scoring/selection | `pytest tests/unit/test_scoring.py tests/unit/test_selection.py` | formula, half-life, caps, diversity fallback, history and ties covered |
+| 2026-11-26 | processing pipeline | `pytest tests/integration/test_processing.py` | persistence, determinism, history suppression and `explain-score` CLI covered |
 | 2026-11-25 | dev image | `docker build --target dev -t daily-intelligence-dev .` | built |
 | 2026-11-25 | runtime image | `docker build --target runtime -t daily-intelligence:0.1.0 .` | built |
 | 2026-11-25 | non-root | `docker run --rm --entrypoint id daily-intelligence:0.1.0 -u` | `10001` |

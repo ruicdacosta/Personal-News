@@ -105,6 +105,12 @@ def build_parser() -> argparse.ArgumentParser:
     listing.add_argument("--limit", type=int, default=20, help="maximum rows (default: 20)")
     listing.add_argument("--json", action="store_true", help="machine-readable output")
 
+    explain = subparsers.add_parser(
+        "explain-score", help="show stored classification and score for one article"
+    )
+    explain.add_argument("article_id", help="article id from list-articles")
+    explain.add_argument("--json", action="store_true", help="machine-readable output")
+
     subparsers.add_parser("run", help="run the scheduler until SIGTERM")
 
     return parser
@@ -136,6 +142,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "collect": _cmd_collect,
         "validate-feeds": _cmd_validate_feeds,
         "list-articles": _cmd_list_articles,
+        "explain-score": _cmd_explain_score,
         "run": _cmd_run,
     }
     handler = handlers[args.command]
@@ -593,6 +600,55 @@ def _cmd_list_articles(args: argparse.Namespace, config: Configuration) -> int:
             f"  [{row['category_id'] or '-'}] {row['title']}\n"
             f"      {row['source_name']} | {published} | {row['canonical_url']}"
         )
+    return EXIT_OK
+
+
+# ---------------------------------------------------------------------------
+# explain-score
+# ---------------------------------------------------------------------------
+
+
+def _cmd_explain_score(args: argparse.Namespace, config: Configuration) -> int:
+    _require_existing_database(config)
+    database = _open_database(config)
+    try:
+        database.assert_current()
+        explanation = Repository(database).explain_article(args.article_id)
+    finally:
+        database.close()
+
+    if explanation is None:
+        raise DailyIntelligenceError(f"article not found: {args.article_id}")
+
+    if args.json:
+        _print_json(explanation)
+        return EXIT_OK
+
+    article = explanation["article"]
+    print(f"{article['title']}\n  {article['canonical_url']}")
+    print(
+        f"  published {article['published_at'] or 'unknown'} "
+        f"({article['published_at_source']}), first seen {article['first_seen_at']}"
+    )
+    if not explanation["categories"]:
+        print("  no classification stored; run processing first")
+        return EXIT_OK
+    print("  classifications:")
+    for row in explanation["categories"]:
+        detail = f"reason={row['reason']}" if row["reason"] else ""
+        print(
+            f"    {row['category_id']:<14} {row['decision']:<9} "
+            f"relevance={row['relevance']:.4f} {detail}".rstrip()
+        )
+    if explanation["scores"]:
+        print("  scores:")
+        for row in explanation["scores"]:
+            print(
+                f"    {row['category_id']:<14} score={row['score']:.2f} "
+                f"(R={row['relevance']:.3f} F={row['freshness']:.3f} "
+                f"Q={row['source_quality']:.3f} P={row['interest']:.3f} "
+                f"D={row['novelty']:.3f})"
+            )
     return EXIT_OK
 
 
