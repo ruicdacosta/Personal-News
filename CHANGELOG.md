@@ -75,3 +75,22 @@ All notable changes to this project are documented here. The format follows
   `--confirm`.
 - `docs/DELIVERY.md`: edition freezing, payload limits, delivery states, retries
   and recovery.
+- APScheduler-backed `run` process with Lisbon wall-clock collection, preparation,
+  publication, deadline, heartbeat and maintenance jobs; schedule definitions are
+  rebuilt from configuration at every start.
+- DST-safe schedule resolution through `zoneinfo`, with instant deduplication and
+  an elapsed-interval collection mode.
+- Startup reconciliation: interrupted-delivery recovery, missed-edition marking,
+  stale-data catch-up and an idempotent delivery decision.
+- Armed-only scheduled preparation and publication: an installation without a
+  production webhook never freezes an edition or writes delivery history.
+- Per-operation advisory locks (`collection`, `preparation`, `publication`,
+  `maintenance`) so manual commands and scheduled jobs cannot overlap.
+- Conservative retention: raw articles, story history, collection runs and empty
+  clusters are pruned; edition snapshots and delivery history are kept unless
+  `storage.edition_retention_days` is set explicitly.
+- Online SQLite backup with integrity/schema verification and bounded backup
+  rotation; verified restore through the SQLite backup API, gated by `--confirm`.
+- CLI: `backup`, `cleanup [--dry-run]` and `restore BACKUP_PATH --confirm`.
+- `docs/OPERATIONS.md`: schedule, lifecycle, locks, retention, backup/restore,
+  monitoring and recovery rules.

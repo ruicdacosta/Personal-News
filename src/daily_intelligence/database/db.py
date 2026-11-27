@@ -240,6 +240,33 @@ class Database:
             destination.close()
         return target
 
+    def restore_from(self, source: Path) -> None:
+        """Replace this database's contents from a backup using the SQLite API.
+
+        Using SQLite's own backup API avoids copying a live WAL database file and
+        leaves the destination in a consistent state even if the backup is on a
+        different filesystem.
+        """
+        if self.read_only:
+            raise StorageError("cannot restore into a read-only database")
+        backup = Path(source).expanduser()
+        if not backup.exists():
+            raise StorageError(f"backup does not exist: {backup}")
+        if backup.resolve() == self.path.resolve():
+            raise StorageError("refusing to restore a database from itself")
+        try:
+            source_connection = sqlite3.connect(f"file:{backup}?mode=ro", uri=True)
+        except sqlite3.Error as exc:
+            raise StorageError(f"cannot open backup {backup}: {exc}") from exc
+        destination = self.connect()
+        try:
+            source_connection.backup(destination)
+            destination.commit()
+        except sqlite3.Error as exc:
+            raise StorageError(f"restore from {backup} failed: {exc}") from exc
+        finally:
+            source_connection.close()
+
     def table_counts(self) -> dict[str, int]:
         connection = self.connect()
         tables = [

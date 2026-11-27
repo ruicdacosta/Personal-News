@@ -1,8 +1,12 @@
 """Cross-process locking.
 
 SQLite serialises individual statements, but collection, publication and manual
-maintenance must not interleave as *workflows*. A single advisory lock file next
-to the database gives us that guarantee without a daemon.
+maintenance must not interleave as *workflows*. Advisory lock files next to the
+database give us that guarantee without a daemon.
+
+Locks are per operation, never held for the lifetime of the scheduler, so a
+manual command can run between scheduled jobs and the container can restart
+without leaving a stale lock behind.
 """
 
 from __future__ import annotations
@@ -53,3 +57,24 @@ def file_lock(
         if acquired:
             fcntl.flock(descriptor, fcntl.LOCK_UN)
         os.close(descriptor)
+
+
+def lock_directory(database_path: Path | str) -> Path:
+    """Directory holding advisory lock files for one database."""
+    return Path(database_path).expanduser().parent / "locks"
+
+
+@contextmanager
+def operation_lock(
+    database_path: Path | str,
+    operation: str,
+    *,
+    timeout_seconds: float = 0.0,
+) -> Iterator[None]:
+    """Serialize one named workflow (``collection``, ``publication``, ...)."""
+    path = lock_directory(database_path) / f"{operation}.lock"
+    with file_lock(path, timeout_seconds=timeout_seconds, purpose=operation):
+        yield
+
+
+__all__ = ["file_lock", "lock_directory", "operation_lock"]

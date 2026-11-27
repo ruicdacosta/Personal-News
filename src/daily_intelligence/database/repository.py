@@ -1186,6 +1186,118 @@ class Repository:
         )
         return tuple(dict(row) for row in rows)
 
+    # -- retention ----------------------------------------------------------
+
+    def count_articles_seen_before(self, cutoff: datetime) -> int:
+        row = (
+            self.db.connect()
+            .execute(
+                "SELECT COUNT(*) AS n FROM articles WHERE last_seen_at < ?",
+                (format_utc(cutoff),),
+            )
+            .fetchone()
+        )
+        return int(row["n"]) if row else 0
+
+    def prune_articles(self, cutoff: datetime) -> int:
+        """Delete raw articles not seen since ``cutoff``.
+
+        Occurrences, classifications, scores and cluster memberships cascade.
+        Edition snapshots survive because ``edition_articles.article_id`` is set
+        to NULL and the snapshot columns are immutable.
+        """
+        with self.db.transaction() as connection:
+            cursor = connection.execute(
+                "DELETE FROM articles WHERE last_seen_at < ?",
+                (format_utc(cutoff),),
+            )
+            return cursor.rowcount
+
+    def prune_empty_clusters(self) -> int:
+        with self.db.transaction() as connection:
+            cursor = connection.execute(
+                """
+                DELETE FROM story_clusters
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM cluster_members m WHERE m.cluster_id = story_clusters.id
+                )
+                """
+            )
+            return cursor.rowcount
+
+    def count_empty_clusters(self) -> int:
+        row = (
+            self.db.connect()
+            .execute(
+                """
+                SELECT COUNT(*) AS n FROM story_clusters c
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM cluster_members m WHERE m.cluster_id = c.id
+                )
+                """
+            )
+            .fetchone()
+        )
+        return int(row["n"]) if row else 0
+
+    def count_editions_before(self, cutoff_date: str) -> int:
+        row = (
+            self.db.connect()
+            .execute(
+                "SELECT COUNT(*) AS n FROM editions WHERE edition_date < ?",
+                (cutoff_date,),
+            )
+            .fetchone()
+        )
+        return int(row["n"]) if row else 0
+
+    def prune_editions(self, cutoff_date: str) -> int:
+        """Delete editions older than ``cutoff_date`` (cascades to delivery)."""
+        with self.db.transaction() as connection:
+            cursor = connection.execute(
+                "DELETE FROM editions WHERE edition_date < ?",
+                (cutoff_date,),
+            )
+            return cursor.rowcount
+
+    def prune_story_history(self, cutoff_date: str) -> int:
+        with self.db.transaction() as connection:
+            cursor = connection.execute(
+                "DELETE FROM story_history WHERE edition_date < ?",
+                (cutoff_date,),
+            )
+            return cursor.rowcount
+
+    def count_story_history_before(self, cutoff_date: str) -> int:
+        row = (
+            self.db.connect()
+            .execute(
+                "SELECT COUNT(*) AS n FROM story_history WHERE edition_date < ?",
+                (cutoff_date,),
+            )
+            .fetchone()
+        )
+        return int(row["n"]) if row else 0
+
+    def prune_collection_runs(self, cutoff: datetime) -> int:
+        with self.db.transaction() as connection:
+            cursor = connection.execute(
+                "DELETE FROM collection_runs WHERE started_at < ?",
+                (format_utc(cutoff),),
+            )
+            return cursor.rowcount
+
+    def count_collection_runs_before(self, cutoff: datetime) -> int:
+        row = (
+            self.db.connect()
+            .execute(
+                "SELECT COUNT(*) AS n FROM collection_runs WHERE started_at < ?",
+                (format_utc(cutoff),),
+            )
+            .fetchone()
+        )
+        return int(row["n"]) if row else 0
+
     # -- summary ------------------------------------------------------------
 
     def summary(self) -> dict[str, Any]:

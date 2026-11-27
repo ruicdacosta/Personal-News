@@ -12,10 +12,8 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
-import signal
 import sqlite3
 import sys
-import threading
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
@@ -45,16 +43,18 @@ from daily_intelligence.errors import (
 )
 from daily_intelligence.logging_setup import configure_logging
 from daily_intelligence.services.editions import EditionService, parse_edition_date
+from daily_intelligence.services.maintenance import MaintenanceService
 from daily_intelligence.services.publishing import (
     RECONCILE_STATUSES,
     PublishingService,
     send_test_webhook,
 )
+from daily_intelligence.services.scheduler import SchedulerService
 from daily_intelligence.utils.clock import SystemClock
+from daily_intelligence.utils.locks import operation_lock
 from daily_intelligence.utils.netguard import validate_url
 from daily_intelligence.utils.timeutil import (
     at_local_time,
-    format_utc,
     local_date_of,
     parse_time_of_day,
     parse_utc,
@@ -159,6 +159,26 @@ def build_parser() -> argparse.ArgumentParser:
     )
     reconcile.add_argument("--json", action="store_true", help="machine-readable output")
 
+    backup = subparsers.add_parser(
+        "backup", help="write a consistent SQLite snapshot to the backup directory"
+    )
+    backup.add_argument("--json", action="store_true", help="machine-readable output")
+
+    cleanup = subparsers.add_parser(
+        "cleanup", help="prune raw articles and old runs according to retention"
+    )
+    cleanup.add_argument(
+        "--dry-run", action="store_true", help="report what would be removed without deleting"
+    )
+    cleanup.add_argument("--json", action="store_true", help="machine-readable output")
+
+    restore = subparsers.add_parser(
+        "restore", help="replace the live database from a backup (requires --confirm)"
+    )
+    restore.add_argument("backup_path", help="path to a backup .sqlite3 file")
+    restore.add_argument("--confirm", action="store_true", help="required: actually restore")
+    restore.add_argument("--json", action="store_true", help="machine-readable output")
+
     subparsers.add_parser("run", help="run the scheduler until SIGTERM")
 
     return parser
@@ -197,6 +217,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         "test-webhook": _cmd_test_webhook,
         "show-edition": _cmd_show_edition,
         "reconcile-delivery": _cmd_reconcile_delivery,
+        "backup": _cmd_backup,
+        "cleanup": _cmd_cleanup,
+        "restore": _cmd_restore,
         "run": _cmd_run,
     }
     handler = handlers[args.command]
@@ -226,6 +249,14 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 def _database_path(config: Configuration) -> Path:
     return Path(config.settings.storage.database_path).expanduser()
+
+
+def _locked(config: Configuration, operation: str) -> Any:
+    return operation_lock(
+        _database_path(config),
+        operation,
+        timeout_seconds=config.settings.storage.lock_timeout_seconds,
+    )
 
 
 def _open_database(config: Configuration, *, migrate: bool = False) -> Database:
@@ -502,13 +533,16 @@ def _cmd_healthcheck(args: argparse.Namespace, config: Configuration) -> int:
 
 
 def _cmd_collect(args: argparse.Namespace, config: Configuration) -> int:
-    database = _open_database(config, migrate=True)
-    try:
-        repository = Repository(database)
-        with HttpFetcher(_fetch_policy(config)) as fetcher:
-            report = CollectionService(config, repository, fetcher).collect(trigger=args.trigger)
-    finally:
-        database.close()
+    with _locked(config, "collection"):
+        database = _open_database(config, migrate=True)
+        try:
+            repository = Repository(database)
+            with HttpFetcher(_fetch_policy(config)) as fetcher:
+                report = CollectionService(config, repository, fetcher).collect(
+                    trigger=args.trigger
+                )
+        finally:
+            database.close()
 
     payload = report.to_dict()
     if args.json:
@@ -761,14 +795,15 @@ def _print_preview(view: Any) -> None:
 def _cmd_preview(args: argparse.Namespace, config: Configuration) -> int:
     _require_existing_database(config)
     date_text, now = _preview_instant(config, args.date)
-    database = _open_database(config)
-    try:
-        database.assert_current()
-        repository = Repository(database)
-        view = EditionService(config, repository).preview(now=now, edition_date=date_text)
-        frozen = repository.edition_by_date(date_text) is not None
-    finally:
-        database.close()
+    with _locked(config, "preparation"):
+        database = _open_database(config)
+        try:
+            database.assert_current()
+            repository = Repository(database)
+            view = EditionService(config, repository).preview(now=now, edition_date=date_text)
+            frozen = repository.edition_by_date(date_text) is not None
+        finally:
+            database.close()
 
     if args.json:
         _print_json(
@@ -800,14 +835,15 @@ def _cmd_publish(args: argparse.Namespace, config: Configuration) -> int:
     _require_existing_database(config)
     date_text, now = _preview_instant(config, args.date)
     secrets = resolve_secrets(config)
-    database = _open_database(config, migrate=True)
-    try:
-        repository = Repository(database)
-        report = PublishingService(config, repository, secrets).publish_edition(
-            date_text, confirm=args.confirm, now=now
-        )
-    finally:
-        database.close()
+    with _locked(config, "publication"):
+        database = _open_database(config, migrate=True)
+        try:
+            repository = Repository(database)
+            report = PublishingService(config, repository, secrets).publish_edition(
+                date_text, confirm=args.confirm, now=now
+            )
+        finally:
+            database.close()
 
     if args.json:
         _print_json(report.to_dict())
@@ -955,49 +991,90 @@ def _cmd_reconcile_delivery(args: argparse.Namespace, config: Configuration) -> 
 
 
 # ---------------------------------------------------------------------------
+# backup / cleanup / restore
+# ---------------------------------------------------------------------------
+
+
+def _cmd_backup(args: argparse.Namespace, config: Configuration) -> int:
+    _require_existing_database(config)
+    with _locked(config, "maintenance"):
+        database = _open_database(config)
+        try:
+            database.assert_current()
+            report = MaintenanceService(config, Repository(database)).backup()
+        finally:
+            database.close()
+    if args.json:
+        _print_json(report.to_dict())
+    else:
+        print(f"backup written: {report.path}")
+        print(
+            f"  size          : {report.size_bytes} bytes\n"
+            f"  schema version: {report.schema_version}"
+        )
+        for path in report.pruned:
+            print(f"  pruned        : {path}")
+    return EXIT_OK
+
+
+def _cmd_cleanup(args: argparse.Namespace, config: Configuration) -> int:
+    _require_existing_database(config)
+    with _locked(config, "maintenance"):
+        database = _open_database(config)
+        try:
+            database.assert_current()
+            report = MaintenanceService(config, Repository(database)).cleanup(dry_run=args.dry_run)
+        finally:
+            database.close()
+    if args.json:
+        _print_json(report.to_dict())
+    else:
+        prefix = "would remove" if report.dry_run else "removed"
+        print(f"cleanup {'dry run' if report.dry_run else 'complete'}")
+        print(f"  article cutoff : {report.article_cutoff}")
+        print(f"  {prefix:<14} : {report.articles} articles")
+        print(f"  {prefix:<14} : {report.story_history} history rows")
+        print(f"  {prefix:<14} : {report.collection_runs} collection runs")
+        print(f"  {prefix:<14} : {report.empty_clusters} empty clusters")
+        if report.edition_cutoff is not None:
+            print(f"  edition cutoff : {report.edition_cutoff}")
+            print(f"  {prefix:<14} : {report.editions} editions")
+        else:
+            print("  editions       : retained indefinitely")
+    return EXIT_OK
+
+
+def _cmd_restore(args: argparse.Namespace, config: Configuration) -> int:
+    with _locked(config, "maintenance"):
+        database = _open_database(config, migrate=True)
+        try:
+            report = MaintenanceService(config, Repository(database)).restore(
+                args.backup_path, confirm=args.confirm
+            )
+        finally:
+            database.close()
+    if args.json:
+        _print_json(report.to_dict())
+    else:
+        print(f"restored from: {report.path}")
+        print(
+            f"  schema: {report.schema_before} -> {report.schema_after} "
+            f"(migrations applied: {', '.join(str(v) for v in report.migrations_applied) or 'none'})"
+        )
+    return EXIT_OK
+
+
+# ---------------------------------------------------------------------------
 # run
 # ---------------------------------------------------------------------------
 
 
 def _cmd_run(args: argparse.Namespace, config: Configuration) -> int:
-    """Supervise the application.
-
-    Phase 1 provides the validated, migrated, heartbeat-emitting shell; the
-    scheduler replaces the idle loop in a later phase.
-    """
-    database = _open_database(config, migrate=True)
-    repository = Repository(database)
-    repository.sync_sources(config.sources)
-    secrets = resolve_secrets(config)
-    recovered = PublishingService(config, repository, secrets).recover_startup()
-    if recovered:
-        print(
-            f"recovered {recovered} interrupted delivery message(s) as ambiguous; "
-            "use reconcile-delivery to resolve them",
-            file=sys.stderr,
-        )
-    stop = threading.Event()
-
-    def _handle_signal(signum: int, _frame: object) -> None:
-        print(f"received signal {signum}, shutting down", file=sys.stderr)
-        stop.set()
-
-    signal.signal(signal.SIGTERM, _handle_signal)
-    signal.signal(signal.SIGINT, _handle_signal)
-
     print(
         f"Daily Intelligence {__version__} starting "
         f"(config {config.version}, database {_database_path(config)})"
     )
-    database.set_state("scheduler.heartbeat", format_utc(SystemClock().now()))
-    database.set_state("scheduler.started_at", format_utc(SystemClock().now()))
-    try:
-        while not stop.wait(5.0):
-            database.set_state("scheduler.heartbeat", format_utc(SystemClock().now()))
-    finally:
-        database.set_state("scheduler.stopped_at", format_utc(SystemClock().now()))
-        database.close()
-    return EXIT_OK
+    return SchedulerService(config).run()
 
 
 if __name__ == "__main__":  # pragma: no cover

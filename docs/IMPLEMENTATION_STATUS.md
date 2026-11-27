@@ -5,7 +5,7 @@ Updated at every milestone. `docs/IMPLEMENTATION_SPEC.md` is the contract.
 
 - Version: 0.1.0 (development)
 - Branch: `feat/daily-intelligence-mvp`
-- Last updated: 2026-11-26
+- Last updated: 2026-11-27
 
 ## Milestones
 
@@ -16,7 +16,7 @@ Updated at every milestone. `docs/IMPLEMENTATION_SPEC.md` is the contract.
 | 2 | HTTP fetcher, RSS/Atom parsing, persistence, feed validation, verified inventory | done |
 | 3 | classification, dedup, clustering, ranking, selection, explanations | done |
 | 4 | immutable editions, preview, Discord formatting, outbox, recovery | done |
-| 5 | scheduler, reconciliation, DST, retention, backup | not started |
+| 5 | scheduler, reconciliation, DST, retention, backup | done |
 | 6 | security review, acceptance matrix, Docker smoke, docs | not started |
 | 7 | final review and handoff | not started |
 
@@ -62,6 +62,13 @@ is recorded below.
 | D21 | Delivery outcomes are classified conservatively: connect failures and `429` are retryable; uncertain `5xx`, read timeouts and crashes during send are ambiguous | never auto-resends a message that may already be visible in Discord; the operator resolves ambiguity explicitly | yes |
 | D22 | Retry backoff is exponential with jitter derived from the message id and attempt number | avoids thundering herds without introducing non-determinism in tests or run-to-run payload hashes | yes |
 | D23 | `preview` may refresh derived processing state but never writes editions, history or outbox rows | gives an accurate local rendering without changing what a later scheduled publication would send | yes |
+| D24 | Wall-clock slots are resolved through `zoneinfo` and deduplicated by instant | keeps 07:00 meaningful in Lisbon while making the spring/autumn transitions deterministic and free of duplicate jobs | yes |
+| D25 | APScheduler uses an in-memory job store; schedules are rebuilt from configuration each start and operational state lives in SQLite | avoids adding SQLAlchemy just for persistence; SQLite remains the single source of operational truth | yes |
+| D26 | Every workflow takes a short-lived per-operation file lock instead of a lifetime scheduler lock | manual `collect`, `preview`, `publish` and `backup` can run between jobs; overlap is refused rather than corrupting state | yes |
+| D27 | Scheduled preparation and publication are armed only when publication is enabled **and** a production webhook resolves | an unarmed install can never freeze an edition or write delivery history by accident | yes |
+| D28 | Startup catch-up runs at most once per `startup_catchup_max_age_minutes`; the deadline sweep marks only `prepared` editions past the local recovery deadline as `missed` | makes restarts cheap and prevents a late scheduler from sending yesterday's digest | yes |
+| D29 | Backup and restore use SQLite's online backup API, not file copies | consistent WAL-safe snapshots; restore works across filesystems and refuses the live database path | yes |
+| D30 | Retention prunes raw articles, history, old runs and empty clusters, but keeps edition snapshots and delivery history unless explicitly configured otherwise | preserves what was actually sent while bounding the raw corpus | yes |
 
 ## Verification evidence
 
@@ -100,6 +107,14 @@ is recorded below.
 | 2026-11-26 | delivery state machine | `pytest tests/integration/test_publishing.py` | confirmed, partial, ambiguous, retry, retry exhaustion, crash recovery, reconciliation and outbox tampering covered |
 | 2026-11-26 | delivery CLI | `pytest tests/integration/test_delivery_cli.py` | preview side effects, show-edition, reconcile and refusal exit codes covered |
 | 2026-11-26 | CLI smoke | `preview --date 2026-11-25`, `publish` without `--confirm`, `test-webhook` without `--confirm` | preview rendered an empty edition; both refusals exit 3 |
+| 2026-11-27 | phase 5 lint | `ruff check src tests` | all checks passed, 71 files |
+| 2026-11-27 | phase 5 format | `ruff format --check src tests` | 71 files already formatted |
+| 2026-11-27 | phase 5 types | `mypy src` | success, 38 source files |
+| 2026-11-27 | phase 5 tests | `pytest` | 321 passed in 16.32 s |
+| 2026-11-27 | schedule/DST | `pytest tests/unit/test_schedule.py` | normal day, spring shift, autumn fold, instant deduplication and next-slot crossing covered |
+| 2026-11-27 | scheduler lifecycle | `pytest tests/integration/test_scheduler.py` | catch-up coalescing, heartbeat, armed/unarmed startup, missed deadlines, confirmed-delivery idempotency, wall-clock/elapsed job sets and lock contention covered |
+| 2026-11-27 | retention/backup/restore | `pytest tests/integration/test_maintenance.py tests/integration/test_maintenance_cli.py` | dry run, snapshot preservation, explicit edition retention, backup rotation, confirmation refusal, invalid-file rejection, live-path refusal and CLI round trip covered |
+| 2026-11-27 | phase 5 CLI smoke | `backup`, `cleanup --dry-run`, `restore` without `--confirm`, `run` with SIGTERM | backup verified schema 1; dry run reported zero prunes on a fresh DB; restore refused with exit 3; scheduler started, registered jobs, skipped catch-up on fresh data and shut down cleanly |
 | 2026-11-25 | dev image | `docker build --target dev -t daily-intelligence-dev .` | built |
 | 2026-11-25 | runtime image | `docker build --target runtime -t daily-intelligence:0.1.0 .` | built |
 | 2026-11-25 | non-root | `docker run --rm --entrypoint id daily-intelligence:0.1.0 -u` | `10001` |

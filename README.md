@@ -48,6 +48,7 @@ docs/                     specification, architecture, operations
 | `docs/RSS_SOURCES.md` | verified feed inventory with evidence |
 | `docs/RANKING_ALGORITHM.md` | formulas, thresholds, tuning |
 | `docs/DELIVERY.md` | edition freezing, payload limits, outbox, retries, recovery |
+| `docs/OPERATIONS.md` | scheduler, locks, retention, backup/restore, monitoring |
 | `docs/SECURITY.md` | threat model and residual risk |
 | `docs/TROUBLESHOOTING.md` | operational runbook |
 | `docs/BACKUP_RESTORE.md` | backup and restore procedure |
