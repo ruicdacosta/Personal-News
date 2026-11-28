@@ -4,10 +4,10 @@ This document records the feed endpoints shipped in `config/feeds.yaml`, how the
 were verified, and which candidates were rejected. It is evidence, not a
 guarantee: publishers change, move and retire feeds without notice.
 
-- Verification date: **2026-11-25**
+- Verification date: **2026-11-28**
 - User-Agent used for every probe:
   `DailyIntelligence/0.1 (+https://github.com/ruicdacosta/Personal-News)`
-- Enabled sources: **41**
+- Enabled sources: **43**
 - Method: one `GET` per candidate with redirects followed, a 20 s timeout and an
   8 MB cap. A candidate counted as usable only when the response body was an
   actual RSS, Atom or RDF document (root element `<rss>`, `<feed>` or
@@ -17,6 +17,12 @@ guarantee: publishers change, move and retire feeds without notice.
 Entry counts are stored next to each source in `config/feeds.yaml`
 (`verification.entry_count`) and are refreshed by `validate-feeds --live` when an
 operator runs it deliberately. They are not used by ranking or selection.
+
+A second live pass ran on **2026-11-28** after fixing the two redirected sources
+below; every enabled source answered with HTTP 200 and a usable document, and the
+two newly added YouTube channel feeds were verified at the same time. All
+sources reported in the table below are the endpoints currently shipped in
+`config/feeds.yaml`.
 
 ## Verified endpoints
 
@@ -50,7 +56,7 @@ operator runs it deliberately. They are not used by ranking or selection.
 | `ros_discourse` | ROS Discourse | <https://discourse.ros.org/latest.rss> | robotics | en | aggregator | 0.55 | 200 | 30 |
 | `arxiv_cs_ro` | arXiv — Robotics (cs.RO) | <https://export.arxiv.org/rss/cs.RO> | robotics | en | research | 0.85 | 200 | 158 |
 | `pv_magazine` | pv magazine | <https://www.pv-magazine.com/feed/> | energy | en | journalism | 0.75 | 200 | 10 |
-| `windpowermonthly` | Windpower Monthly | <https://www.windpowermonthly.com/rss> | energy | en | journalism | 0.70 | 200 | 20 |
+| `windpowermonthly` | Windpower Monthly | <https://www.windpowermonthly.com/rss/news> | energy | en | journalism | 0.70 | 200 | 20 |
 | `carbonbrief` | Carbon Brief | <https://www.carbonbrief.org/feed/> | energy, scientific | en | journalism | 0.80 | 200 | 12 |
 | `cleantechnica` | CleanTechnica | <https://cleantechnica.com/feed/> | energy | en | blog | 0.60 | 200 | 45 |
 | `arxiv_eess_sy` | arXiv — Systems and Control (eess.SY) | <https://export.arxiv.org/rss/eess.SY> | energy, robotics | en | research | 0.80 | 200 | 0 |
@@ -60,9 +66,11 @@ operator runs it deliberately. They are not used by ranking or selection.
 | `bbc_science` | BBC News — Science and Environment | <https://www.bbc.co.uk/news/science_and_environment/rss.xml> | scientific | en | journalism | 0.75 | 200 | 42 |
 | `nasa_breaking` | NASA — Breaking News | <https://www.nasa.gov/rss/dyn/breaking_news.rss> | space | en | institution | 0.90 | 200 | 10 |
 | `spacenews` | SpaceNews | <https://spacenews.com/feed/> | space | en | journalism | 0.80 | 200 | 12 |
-| `space_com` | Space.com | <https://www.space.com/feeds/all> | space | en | journalism | 0.65 | 200 | 50 |
+| `space_com` | Space.com | <https://www.space.com/feeds.xml> | space | en | journalism | 0.65 | 200 | 50 |
 | `nasaspaceflight` | NASASpaceflight | <https://www.nasaspaceflight.com/feed/> | space | en | journalism | 0.70 | 200 | 10 |
 | `ieee_spectrum_aerospace` | IEEE Spectrum — Aerospace | <https://spectrum.ieee.org/feeds/topic/aerospace.rss> | space | en | journalism | 0.80 | 200 | 30 |
+| `le_dessous_des_cartes` | Le Dessous des Cartes — ARTE (YouTube) | <https://www.youtube.com/feeds/videos.xml?channel_id=UCHGMBrXUzClgjEzBMei-Jdw> | video_picks | fr | journalism | 0.80 | 200 | 15 |
+| `razao_automovel` | Razão Automóvel (YouTube) | <https://www.youtube.com/feeds/videos.xml?channel_id=UC8qGyNRvqLz0ebSljdsB4jw> | video_picks | pt | journalism | 0.70 | 200 | 15 |
 
 `weight` is an editorial preference used as the `Q` component of the ranking
 score. It is not a credibility rating and must not be described as one.
@@ -111,6 +119,26 @@ change does not silently break a source.
   drop this source.
 - **FeedBurner** (`publico`): the publisher's own feed 404s, so the mirror is the
   canonical endpoint for this source.
+- **Windpower Monthly** (`windpowermonthly`): the previously configured
+  `https://www.windpowermonthly.com/rss` endpoint answered with an HTTP 301 to
+  `http://www.windpowermonthly.com/rss/news`, and the collector refuses plain HTTP
+  redirects. The shipped endpoint is now `https://www.windpowermonthly.com/rss/news`.
+- **Space.com** (`space_com`): the previously configured `https://www.space.com/feeds/all`
+  endpoint answered with an HTTP 301 to `https://www.space.com/feeds.xml`, including
+  the plain-HTTP hop. The shipped endpoint is now `https://www.space.com/feeds.xml`.
+
+## YouTube feeds
+
+The two requested channels are integrated through YouTube's official Atom feed:
+
+| Channel | Source id | Feed URL | Category | Language | Weight |
+| --- | --- | --- | --- | --- | --- |
+| Le Dessous des Cartes — ARTE | `le_dessous_des_cartes` | <https://www.youtube.com/feeds/videos.xml?channel_id=UCHGMBrXUzClgjEzBMei-Jdw> | video_picks | fr | 0.80 |
+| Razão Automóvel | `razao_automovel` | <https://www.youtube.com/feeds/videos.xml?channel_id=UC8qGyNRvqLz0ebSljdsB4jw> | video_picks | pt | 0.70 |
+
+Video entries are treated as ordinary sources: titles, descriptions and publication
+dates come from the Atom feed, and the digest renders the compact ten-word summary
+with a clickable YouTube video link.
 
 ## Re-verifying
 

@@ -8,6 +8,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Single-notification Discord digest: one message per edition with the header in
+  the message content and one embed per non-empty category; long editions overflow
+  category blocks into the content budget instead of sending extra messages. Stories
+  render with compact ten-word descriptions, source, age and alternate links when the
+  message fits. Delivery retries, ambiguity handling and outbox behaviour are unchanged.
+- New `video_picks` category and two YouTube channel sources: `le_dessous_des_cartes`
+  (Le Dessous des Cartes — ARTE) and `razao_automovel` (Razão Automóvel), fed through
+  the official YouTube Atom feeds.
 - Repository baseline: ignore rules for secrets and runtime data, implementation
   specification, agent instructions and this changelog.
 - Python package `daily_intelligence` with a typed configuration layer: five YAML

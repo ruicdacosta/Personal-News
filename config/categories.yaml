@@ -393,3 +393,47 @@ categories:
         - flight deal
         - match report
         - transfer rumour
+
+  - id: video_picks
+    name: Video Picks
+    order: 8
+    enabled: true
+    color: "#E91E63"
+    priority: 0.40
+    max_articles: 4
+    min_score: null
+    max_age_hours: 336
+    half_life_hours: 168
+    max_per_source: 1
+    source_prior: 0.72
+    description: Recent videos from the selected YouTube channels.
+    keywords:
+      positive:
+        - geopolitics
+        - geopolítica
+        - documentary
+        - documentário
+        - map
+        - mapa
+        - world
+        - mundo
+        - automotive
+        - automóvel
+        - car
+        - carro
+        - vehicle
+        - veículo
+        - review
+        - ensaio
+        - test drive
+        - motor
+        - racing
+        - corrida
+        - fórmula 1
+        - formula 1
+      negative:
+        - horoscope
+        - lottery
+        - giveaway
+        - match report
+        - transfer rumour

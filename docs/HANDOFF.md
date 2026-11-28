@@ -8,10 +8,10 @@ actions.
 
 | Area | State |
 | --- | --- |
-| Collection | bounded SSRF-resistant HTTP, RSS/Atom/RDF parsing, health tracking, 41 verified feeds |
+| Collection | bounded SSRF-resistant HTTP, RSS/Atom/RDF parsing, health tracking, 43 verified feeds |
 | Processing | deterministic classification, clustering, scoring, selection with explanations |
 | Editions | immutable per-day editions, snapshots, history and outbox |
-| Delivery | Discord payloads, retries, ambiguity handling, reconciliation, crash recovery |
+| Delivery | One-message Discord payloads, compact descriptions, retries, ambiguity handling, reconciliation, crash recovery |
 | Scheduling | Lisbon wall-clock jobs, DST handling, startup catch-up, deadline marking |
 | Maintenance | retention, online backup, verified restore, per-operation locks |
 | Operations | CLI, healthcheck, structured logs, Docker/Compose hardening |
@@ -32,6 +32,9 @@ Gate evidence is in `docs/IMPLEMENTATION_STATUS.md` and
    fake webhook URLs.
 5. **No license file.** The owner has not chosen one; the repository must be
    treated as all rights reserved until then.
+6. **No Discord bot.** The owner asked about a full bot with several commands. The
+   implemented decision is to keep the webhook-only delivery and review a bot only if
+   the command surface is still wanted after the single-message digest is stable.
 
 ## Next steps for the owner
 

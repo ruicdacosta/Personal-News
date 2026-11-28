@@ -4,9 +4,16 @@ Payload building is pure and deterministic: the same edition always produces the
 same JSON, which is why the outbox can store an immutable hash. Transport is
 separate and injectable, so tests never touch the network.
 
+One edition is one Discord message. The header lives in the message content and
+each non-empty category becomes an embed, so a single notification still keeps
+the category colours and structure. Story lines carry a compact description
+(first ten words by default), the source and, when space allows, alternate
+reports. If the edition is too large for Discord's hard limits, the builder
+progressively shortens descriptions and metadata instead of splitting the
+notification into several messages.
+
 Discord limits enforced here (per message): 2,000 characters of content, 10
-embeds and 6,000 characters of embed text. Long categories are split across
-several messages instead of truncating stories. Every payload sets
+embeds and 6,000 characters of embed text. Every payload sets
 ``allowed_mentions: {"parse": []}`` so feed text can never ping a user or role.
 """
 
@@ -32,8 +39,12 @@ MAX_FIELD_NAME_CHARS = 256
 MAX_FIELD_VALUE_CHARS = 1024
 MAX_FOOTER_CHARS = 2048
 MAX_ALTERNATE_LINKS = 3
+MAX_STORY_TITLE_CHARS = 140
+MAX_STORY_SOURCE_CHARS = 32
+MAX_STORY_DESCRIPTION_WORDS = 10
 
 DeliveryOutcome = Literal["confirmed", "retryable", "ambiguous", "failed"]
+MessageKind = Literal["digest", "header", "category"]
 
 _MARKDOWN_SPECIAL = frozenset("\\*_~`|>[]()#")
 
@@ -74,10 +85,42 @@ class DigestEdition:
 @dataclass(frozen=True)
 class DiscordMessage:
     message_index: int
-    kind: Literal["header", "category"]
+    kind: MessageKind
     category_id: str | None
     payload: dict[str, Any]
     payload_hash: str
+
+
+@dataclass(frozen=True)
+class _StoryStyle:
+    """How much detail one story line may carry in a single message."""
+
+    description_words: int
+    include_source: bool
+    include_alternates: bool
+    include_age: bool
+    title_chars: int
+
+
+# Tried in order until the whole edition fits one message. Descriptions survive
+# longer than age and alternate links because they are the compact summary the
+# digest is for.
+_STORY_STYLES: tuple[_StoryStyle, ...] = (
+    _StoryStyle(10, True, True, True, MAX_STORY_TITLE_CHARS),
+    _StoryStyle(10, True, True, False, MAX_STORY_TITLE_CHARS),
+    _StoryStyle(10, True, False, False, MAX_STORY_TITLE_CHARS),
+    _StoryStyle(8, True, False, False, 120),
+    _StoryStyle(6, False, False, False, 120),
+    _StoryStyle(0, False, False, False, 100),
+    _StoryStyle(0, False, False, False, 60),
+    _StoryStyle(0, False, False, False, 40),
+)
+
+
+@dataclass(frozen=True)
+class _BuiltDigest:
+    content: str
+    embeds: tuple[dict[str, Any], ...]
 
 
 @dataclass(frozen=True)
@@ -150,77 +193,70 @@ def _embed_text_length(embed: dict[str, Any]) -> int:
     return total
 
 
-def _story_embed(
-    story: DigestStory,
-    *,
-    color: str,
-    edition_date: str,
-    footer_prefix: str,
-    now: datetime,
-) -> dict[str, Any]:
-    title = truncate(escape_markdown(collapse_whitespace(story.title)), MAX_TITLE_CHARS)
+def compact_description(text: str, max_words: int = MAX_STORY_DESCRIPTION_WORDS) -> str:
+    """Collapse whitespace and keep at most ``max_words`` words.
 
-    alternate_parts: list[str] = []
+    The digest is a scannable notification, not a reader: ten words is enough to
+    tell two stories apart, and the full article is one click away.
+    """
+    words = collapse_whitespace(text).split()
+    if not words or max_words <= 0:
+        return ""
+    if len(words) <= max_words:
+        return " ".join(words)
+    return " ".join(words[:max_words]).rstrip(".,;:") + "…"
+
+
+def _alternate_links(story: DigestStory) -> list[str]:
+    parts: list[str] = []
     seen: set[str] = set()
     for url in story.alternate_urls:
-        if len(alternate_parts) >= MAX_ALTERNATE_LINKS:
+        if len(parts) >= MAX_ALTERNATE_LINKS:
             break
         if not is_safe_link(url) or url in seen:
             continue
         seen.add(url)
-        label = domain_of(url) or "source"
-        alternate_parts.append(markdown_link(url, label))
-    alternate_text = "\nAlso reported by: " + ", ".join(alternate_parts) if alternate_parts else ""
+        parts.append(markdown_link(url, domain_of(url) or "source"))
+    return parts
 
-    preprint_text = "Preprint. " if story.is_preprint else ""
-    description_budget = max(MAX_DESCRIPTION_CHARS - len(alternate_text) - len(preprint_text), 0)
-    excerpt = truncate(
-        escape_markdown(collapse_whitespace(story.description or "")), description_budget
-    )
-    description = f"{preprint_text}{excerpt}{alternate_text}".strip()
 
-    fields: list[dict[str, Any]] = [
-        {
-            "name": "Source",
-            "value": truncate(escape_markdown(story.source_name), MAX_FIELD_VALUE_CHARS),
-            "inline": True,
-        },
-        {
-            "name": "Age",
-            "value": truncate(humanize_age(now - story.published_at), MAX_FIELD_VALUE_CHARS),
-            "inline": True,
-        },
-    ]
-    if story.language and story.language.lower() != "en":
-        fields.append(
-            {
-                "name": "Language",
-                "value": truncate(escape_markdown(story.language), MAX_FIELD_VALUE_CHARS),
-                "inline": True,
-            }
-        )
-
-    embed: dict[str, Any] = {
-        "title": title,
-        "color": _color_value(color),
-        "timestamp": format_utc(story.published_at),
-        "fields": fields,
-        "footer": {
-            "text": truncate(escape_markdown(f"{footer_prefix} · {edition_date}"), MAX_FOOTER_CHARS)
-        },
-    }
-    if description:
-        embed["description"] = description
+def _story_line(story: DigestStory, style: _StoryStyle, now: datetime) -> str:
+    """Render one story as a single compact line inside a category block."""
+    raw_title = truncate(collapse_whitespace(story.title), style.title_chars)
     if is_safe_link(story.url):
-        embed["url"] = story.url
-    return embed
+        label = markdown_link(story.url, raw_title)
+    else:
+        label = escape_markdown(raw_title)
+
+    parts = [f"• {label}"]
+    description = compact_description(story.description or "", style.description_words)
+    if story.is_preprint:
+        description = f"preprint. {description}" if description else "preprint"
+    if description:
+        parts.append(f" — {escape_markdown(description)}")
+
+    meta: list[str] = []
+    if style.include_source:
+        source = truncate(collapse_whitespace(story.source_name), MAX_STORY_SOURCE_CHARS)
+        if source:
+            meta.append(escape_markdown(source))
+    if style.include_age:
+        meta.append(escape_markdown(humanize_age(now - story.published_at)))
+    if style.include_alternates:
+        alternates = _alternate_links(story)
+        if alternates:
+            meta.append("also " + ", ".join(alternates))
+    if meta:
+        parts.append(" · " + " · ".join(meta))
+    return "".join(parts)
 
 
-def _header_content(edition: DigestEdition) -> str:
+def _header_content(edition: DigestEdition, footer_prefix: str) -> str:
+    suffix = f" · {escape_markdown(footer_prefix)}" if footer_prefix else ""
     lines = [
         f"# {escape_markdown(edition.app_name)} — {edition.edition_date}",
         f"**{edition.story_count}** stories · **{edition.category_count}** categories",
-        f"Edition `{escape_markdown(edition.id)}`",
+        f"Edition `{escape_markdown(edition.id)}`{suffix}",
         (f"Sources: {edition.source_healthy_count} healthy · {edition.source_failed_count} failed"),
     ]
     if edition.degraded:
@@ -231,7 +267,7 @@ def _header_content(edition: DigestEdition) -> str:
 def _message(
     index: int,
     *,
-    kind: Literal["header", "category"],
+    kind: MessageKind,
     category_id: str | None,
     content: str,
     embeds: list[dict[str, Any]],
@@ -253,20 +289,119 @@ def _message(
     )
 
 
-def _shrink_embed(embed: dict[str, Any]) -> dict[str, Any]:
-    """Make one embed fit the 6,000-character aggregate budget."""
+def _append_block(text: str, block: str, limit: int, *, blank_line: bool = False) -> str | None:
+    separator = "\n\n" if blank_line and text else "\n" if text else ""
+    candidate = f"{text}{separator}{block}"
+    if len(candidate) > limit:
+        return None
+    return candidate
+
+
+def _category_embed(category: DigestCategory, title: str, lines: list[str]) -> dict[str, Any]:
+    return {
+        "title": truncate(title, MAX_TITLE_CHARS),
+        "color": _color_value(category.color),
+        "description": truncate("\n".join(lines), MAX_DESCRIPTION_CHARS),
+    }
+
+
+def _add_embed(embed_count: int, total_text: int, embed: dict[str, Any]) -> int | None:
+    if embed_count >= MAX_EMBEDS_PER_MESSAGE:
+        return None
     size = _embed_text_length(embed)
-    if size <= MAX_EMBED_TEXT_CHARS:
-        return embed
-    overhead = size - len(str(embed.get("description", "")))
-    budget = max(MAX_EMBED_TEXT_CHARS - overhead, 0)
-    description = truncate(str(embed.get("description", "")), budget)
-    shrunk = dict(embed)
-    if description:
-        shrunk["description"] = description
-    else:
-        shrunk.pop("description", None)
-    return shrunk
+    if total_text + size > MAX_EMBED_TEXT_CHARS:
+        return None
+    return total_text + size
+
+
+def _part_title(title: str, part: int) -> str:
+    return title if part <= 1 else f"{title} ({part})"
+
+
+def _chunk_lines(category: DigestCategory, lines: list[str]) -> list[tuple[str, list[str]]]:
+    """Split one category's lines into embed descriptions under the hard limit."""
+    base_title = escape_markdown(category.name)
+    chunks: list[tuple[str, list[str]]] = []
+    chunk: list[str] = []
+    for line in lines:
+        candidate = "\n".join([*chunk, line])
+        if chunk and len(candidate) > MAX_DESCRIPTION_CHARS:
+            chunks.append((_part_title(base_title, len(chunks) + 1), chunk))
+            chunk = [line]
+        else:
+            chunk.append(line)
+    if chunk:
+        chunks.append((_part_title(base_title, len(chunks) + 1), chunk))
+    return chunks
+
+
+def _try_build(
+    edition: DigestEdition,
+    categories: tuple[DigestCategory, ...],
+    *,
+    style: _StoryStyle,
+    footer_prefix: str,
+    now: datetime,
+) -> _BuiltDigest | None:
+    content = _header_content(edition, footer_prefix)
+    embed_groups: list[list[dict[str, Any]]] = []
+    embed_count = 0
+    total_text = 0
+    overflow: list[tuple[DigestCategory, list[str]]] = []
+    blocked = False
+
+    # Embeds first: they carry the category colour and keep the message easy to
+    # scan. Categories are processed in reverse so that, when the embed budget
+    # runs out, the *earliest* categories move to the message content. Content
+    # renders above embeds, so the reader still sees categories in display order.
+    ordered = sorted(categories, key=lambda item: item.order)
+    for category in reversed(ordered):
+        if not category.stories:
+            continue
+        lines = [_story_line(story, style, now) for story in category.stories]
+        if not lines:
+            continue
+        if blocked:
+            overflow.append((category, lines))
+            continue
+        group: list[dict[str, Any]] = []
+        chunks = _chunk_lines(category, lines)
+        for index, (title, chunk) in enumerate(chunks):
+            embed = _category_embed(category, title, chunk)
+            updated = _add_embed(embed_count, total_text, embed)
+            if updated is None:
+                blocked = True
+                overflow.append((category, chunk))
+                for _, rest in chunks[index + 1 :]:
+                    overflow.append((category, rest))
+                break
+            embed_count += 1
+            total_text = updated
+            group.append(embed)
+        if group:
+            embed_groups.append(group)
+
+    embeds = [embed for group in reversed(embed_groups) for embed in group]
+    overflow.reverse()
+
+    seen_overflow: set[str] = set()
+    for category, lines in overflow:
+        if category.id in seen_overflow:
+            header = f"**{escape_markdown(category.name)} (cont.)**"
+        else:
+            header = f"**{escape_markdown(category.name)}**"
+            seen_overflow.add(category.id)
+        probe = _append_block(content, header, MAX_CONTENT_CHARS, blank_line=True)
+        if probe is None:
+            return None
+        content = probe
+        for line in lines:
+            candidate = _append_block(content, line, MAX_CONTENT_CHARS)
+            if candidate is None:
+                return None
+            content = candidate
+
+    return _BuiltDigest(content=content, embeds=tuple(embeds))
 
 
 def build_digest_messages(
@@ -277,67 +412,51 @@ def build_digest_messages(
     username: str,
     now: datetime,
 ) -> tuple[DiscordMessage, ...]:
-    """Build the header plus one or more messages per non-empty category."""
-    messages: list[DiscordMessage] = [
+    """Build the whole edition as exactly one Discord message.
+
+    Categories keep display order: embeds carry the category colour and the
+    message content holds the header plus whatever cannot fit in the embed
+    budget. The builder tries richer story lines first and falls back to shorter
+    ones only when the edition cannot fit Discord's content and embed budgets.
+    """
+    for style in _STORY_STYLES:
+        built = _try_build(
+            edition,
+            categories,
+            style=style,
+            footer_prefix=footer_prefix,
+            now=now,
+        )
+        if built is not None:
+            return (
+                _message(
+                    0,
+                    kind="digest",
+                    category_id=None,
+                    content=built.content,
+                    embeds=list(built.embeds),
+                    username=username,
+                ),
+            )
+
+    # Defensive fallback: an edition with pathological URLs still produces one
+    # valid message instead of failing publication.
+    content = _append_block(
+        _header_content(edition, footer_prefix),
+        "⚠️ Edition too large for a single Discord message; open the frozen edition for details.",
+        MAX_CONTENT_CHARS,
+        blank_line=True,
+    ) or _header_content(edition, footer_prefix)
+    return (
         _message(
             0,
-            kind="header",
+            kind="digest",
             category_id=None,
-            content=_header_content(edition),
+            content=content,
             embeds=[],
             username=username,
-        )
-    ]
-    index = 1
-    for category in sorted(categories, key=lambda item: item.order):
-        if not category.stories:
-            continue
-        content = escape_markdown(category.name)
-        embeds: list[dict[str, Any]] = []
-        total_text = 0
-        for story in category.stories:
-            embed = _story_embed(
-                story,
-                color=category.color,
-                edition_date=edition.edition_date,
-                footer_prefix=footer_prefix,
-                now=now,
-            )
-            size = _embed_text_length(embed)
-            if size > MAX_EMBED_TEXT_CHARS:
-                embed = _shrink_embed(embed)
-                size = _embed_text_length(embed)
-            if embeds and (
-                len(embeds) >= MAX_EMBEDS_PER_MESSAGE or total_text + size > MAX_EMBED_TEXT_CHARS
-            ):
-                messages.append(
-                    _message(
-                        index,
-                        kind="category",
-                        category_id=category.id,
-                        content=content,
-                        embeds=embeds,
-                        username=username,
-                    )
-                )
-                index += 1
-                embeds = []
-                total_text = 0
-            embeds.append(embed)
-            total_text += size
-        if embeds:
-            messages.append(
-                _message(
-                    index,
-                    kind="category",
-                    category_id=category.id,
-                    content=content,
-                    embeds=embeds,
-                    username=username,
-                )
-            )
-            index += 1
-    return tuple(messages)
+        ),
+    )
 
 
 def test_payload(*, app_name: str, username: str, now: datetime) -> dict[str, Any]:
@@ -517,6 +636,7 @@ __all__ = [
     "SendResult",
     "build_digest_messages",
     "collapse_whitespace",
+    "compact_description",
     "escape_markdown",
     "markdown_link",
     "payload_hash",

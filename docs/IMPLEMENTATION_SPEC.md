@@ -33,12 +33,12 @@ gateway, inbound ports.
 | Publication | 07:00 local |
 | Recovery deadline | 12:00 local, exclusive |
 | Output language | English |
-| Categories | eight, see §4 |
+| Categories | nine, see §4 |
 | Max per category | 4 |
 | Max per edition | 32 distinct stories |
 | Raw article retention | 90 days |
 | Edition metadata retention | indefinite (configurable) |
-| Discord layout | one header message plus one message per non-empty category |
+| Discord layout | one message per edition: header in content plus one embed per non-empty category |
 | Article scraping | off |
 | Translation | off (`provider: none`), original-language fallback |
 | Publication armed | **false** on a fresh install |
@@ -177,11 +177,16 @@ bounded in-flight work, persists state and releases locks.
 
 ## 10. Digest and Discord delivery
 
-One header message, then one message per non-empty category, split when payload
-limits require it. Header: local date, edition ID, counts, healthy/failed source
-counts, degraded notice. Each story: clickable headline, source, age, short RSS
-description or translation, preprint marker where relevant, alternate source
-links.
+One message per edition: the header (local date, edition ID, counts, healthy/failed
+source counts, degraded notice) plus one embed per non-empty category, each carrying
+its stories. The message content budget and the aggregate embed text budget are both
+enforced; when the budget would be exceeded, the earliest categories overflow into the
+message content instead of adding notifications.
+
+Header: local date, edition ID, counts, healthy/failed source counts, degraded
+notice. Each story line: clickable headline (compact, ten words by default), source,
+age, preprint marker where relevant, alternate source links when space allows. The
+compact description heuristic truncates to ten words.
 
 Limits enforced: 2,000 characters per message content, 10 embeds per message,
 6,000 characters of embed text per message, plus per-field limits. URLs are

@@ -184,13 +184,13 @@ def test_partial_delivery_and_reconciliation(
     repository, _ = seed(config, database)
     edition = _prepare(config, repository, frozen_clock)
     outbox = repository.outbox(str(edition["id"]))
-    assert len(outbox) >= 3
-    handler, requests = _recorder([_ok(0), httpx.Response(400, json={"message": "bad"}), _ok(2)])
+    assert len(outbox) == 1
+    handler, requests = _recorder([httpx.Response(400, json={"message": "bad"})])
     service = _service(config, repository, handler, frozen_clock)
 
     report = service.publish_edition(EDITION_DATE, confirm=True)
-    assert report.state == "partial"
-    assert report.confirmed >= 1
+    assert report.state == "failed"
+    assert report.confirmed == 0
     assert report.failed == 1
     failed = next(
         message for message in repository.outbox(str(edition["id"])) if message["state"] == "failed"
@@ -198,7 +198,7 @@ def test_partial_delivery_and_reconciliation(
 
     sent = len(requests)
     again = service.publish_edition(EDITION_DATE, confirm=True)
-    assert again.state == "partial"
+    assert again.state == "failed"
     assert len(requests) == sent
 
     result = service.reconcile(str(failed["id"]), "confirmed")
@@ -217,18 +217,17 @@ def test_ambiguous_delivery_is_never_resent(
     repository, _ = seed(config, database)
     edition = _prepare(config, repository, frozen_clock)
     outbox = repository.outbox(str(edition["id"]))
-    responses: list[httpx.Response] = [_ok(0)]
-    responses.extend(httpx.Response(503) for _ in range(len(outbox) - 1))
-    handler, requests = _recorder(responses)
+    assert len(outbox) == 1
+    handler, requests = _recorder([httpx.Response(503)])
     service = _service(config, repository, handler, frozen_clock)
 
     report = service.publish_edition(EDITION_DATE, confirm=True)
-    assert report.state == "partial"
-    assert report.ambiguous == len(outbox) - 1
+    assert report.state == "failed"
+    assert report.ambiguous == 1
     sent = len(requests)
 
     second = service.publish_edition(EDITION_DATE, confirm=True)
-    assert second.state == "partial"
+    assert second.state == "failed"
     assert len(requests) == sent
 
 
@@ -263,16 +262,16 @@ def test_publish_recovers_sending_messages_without_resending_them(
     repository, _ = seed(config, database)
     edition = _prepare(config, repository, frozen_clock)
     outbox = repository.outbox(str(edition["id"]))
-    interrupted = outbox[1]
+    interrupted = outbox[0]
     repository.update_message(str(interrupted["id"]), state="sending", now=NOW)
-    handler, requests = _recorder([_ok(index) for index in range(len(outbox))])
+    handler, requests = _recorder([_ok()])
     service = _service(config, repository, handler, frozen_clock)
 
     report = service.publish_edition(EDITION_DATE, confirm=True)
 
-    assert report.state == "partial"
+    assert report.state == "failed"
     assert repository.message_by_id(str(interrupted["id"]))["state"] == "ambiguous"
-    assert len(requests) == len(outbox) - 1
+    assert len(requests) == 0
 
 
 def test_retryable_failure_then_confirmed(

@@ -70,6 +70,9 @@ is recorded below.
 | D29 | Backup and restore use SQLite's online backup API, not file copies | consistent WAL-safe snapshots; restore works across filesystems and refuses the live database path | yes |
 | D30 | Retention prunes raw articles, history, old runs and empty clusters, but keeps edition snapshots and delivery history unless explicitly configured otherwise | preserves what was actually sent while bounding the raw corpus | yes |
 | D31 | `DI__RANKING__...` overrides merge into `ranking.yaml`, while other list files stay file-only | restores the documented `defaults < YAML < environment` precedence for the one nested policy file that benefits from it without inventing an env syntax for lists | yes |
+| D32 | One edition is delivered as exactly one Discord message: header in content, one embed per non-empty category, overflow into content before any split | the owner asked for a single notification; fallback shortens story metadata before any split could happen | yes |
+| D33 | Story descriptions are truncated to ten words before publishing; metadata (age, alternates) and full excerpts are dropped first | keeps the notification scannable while staying inside Discord budgets | yes |
+| D34 | YouTube channels live in a dedicated `video_picks` category | “Le Dessous des Cartes” is geopolitical and “Razão Automóvel” is automotive, so neither maps cleanly onto an existing category | yes |
 
 ## Verification evidence
 
@@ -128,6 +131,8 @@ is recorded below.
 | 2026-11-27 | documentation set | `docs/ARCHITECTURE.md`, `INSTALLATION.md`, `CONFIGURATION.md`, `DISCORD_SETUP.md`, `SECURITY.md`, `TROUBLESHOOTING.md`, `BACKUP_RESTORE.md`, `ACCEPTANCE.md`, `TEST_REPORT.md` | written and cross-linked from README |
 | 2026-11-28 | phase 7 review | `git diff --check`, secret and unfinished-marker scan, documentation link check | no whitespace errors, no real webhook URLs, no unfinished-work markers, every README doc path exists |
 | 2026-11-28 | handoff | `docs/HANDOFF.md` | state, owner actions, verification snapshot, limitations and repository map recorded |
+| 2026-11-28 | single-message digest | `pytest tests/unit/test_discord_payloads.py`, live `preview --date 2026-11-28` | one message, content 950 chars, 6 embeds, 5,933 embed text, 25 stories |
+| 2026-11-28 | source re-validation | `validate-feeds --live` | 43 enabled sources, all ok, 0 failed |
 
 | 2026-11-25 | dev image | `docker build --target dev -t daily-intelligence-dev .` | built |
 | 2026-11-25 | runtime image | `docker build --target runtime -t daily-intelligence:0.1.0 .` | built |

@@ -56,7 +56,7 @@ def test_preview_is_side_effect_free_for_delivery(
     assert payload["frozen"] is False
     assert payload["edition"]["story_count"] == 2
     assert payload["messages"]
-    assert payload["messages"][0]["kind"] == "header"
+    assert payload["messages"][0]["kind"] == "digest"
     assert all(
         message["payload"]["allowed_mentions"] == {"parse": []} for message in payload["messages"]
     )
@@ -113,7 +113,7 @@ def test_reconcile_delivery_records_an_operator_decision(
     repository, _ = seed(configuration, database)
     edition = EditionService(configuration, repository, clock=frozen_clock).prepare().edition
     outbox = repository.outbox(str(edition["id"]))
-    repository.update_message(str(outbox[1]["id"]), state="failed", now=NOW)
+    repository.update_message(str(outbox[0]["id"]), state="failed", now=NOW)
     _env(monkeypatch, database)
     database.close()
 
@@ -122,7 +122,7 @@ def test_reconcile_delivery_records_an_operator_decision(
             "--config-dir",
             str(config_dir),
             "reconcile-delivery",
-            str(outbox[1]["id"]),
+            str(outbox[0]["id"]),
             "--status",
             "confirmed",
             "--json",

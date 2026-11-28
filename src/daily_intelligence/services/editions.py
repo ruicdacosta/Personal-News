@@ -93,8 +93,12 @@ def _safe_alternates(urls: tuple[str, ...]) -> tuple[str, ...]:
     return tuple(sorted({url for url in urls if is_safe_link(url)}))
 
 
-def _message_kind(value: str) -> Literal["header", "category"]:
-    return "header" if value == "header" else "category"
+def _message_kind(value: str) -> Literal["digest", "header", "category"]:
+    if value == "header":
+        return "header"
+    if value == "category":
+        return "category"
+    return "digest"
 
 
 def _digest_story(story: SelectedStory) -> DigestStory:

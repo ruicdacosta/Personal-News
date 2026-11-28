@@ -353,14 +353,19 @@ sources:
 
   - id: windpowermonthly
     name: Windpower Monthly
-    url: https://www.windpowermonthly.com/rss
+    url: https://www.windpowermonthly.com/rss/news
     homepage: https://www.windpowermonthly.com/
     categories: [energy]
     language: en
     type: journalism
     weight: 0.70
     enabled: true
-    verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 20}
+    verification:
+      status: verified
+      checked_at: "2026-11-28"
+      http_status: 200
+      entry_count: 20
+      notes: The old /rss endpoint redirected through plain HTTP, which the SSRF policy rejects.
 
   - id: carbonbrief
     name: Carbon Brief
@@ -475,7 +480,7 @@ sources:
 
   - id: space_com
     name: Space.com
-    url: https://www.space.com/feeds/all
+    url: https://www.space.com/feeds.xml
     homepage: https://www.space.com/
     categories: [space]
     language: en
@@ -484,10 +489,10 @@ sources:
     enabled: true
     verification:
       status: verified
-      checked_at: "2026-11-25"
+      checked_at: "2026-11-28"
       http_status: 200
       entry_count: 50
-      notes: ~1 MB document; size limits apply.
+      notes: ~1 MB document; the old /feeds/all endpoint redirected through plain HTTP.
 
   - id: nasaspaceflight
     name: NASASpaceflight
@@ -510,3 +515,38 @@ sources:
     weight: 0.80
     enabled: true
     verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 30}
+
+  # -- Video picks ----------------------------------------------------------
+  # YouTube channel feeds are Atom documents. They are treated as ordinary
+  # sources; the digest links to the video page and never embeds a player.
+  - id: le_dessous_des_cartes
+    name: Le Dessous des Cartes — ARTE (YouTube)
+    url: https://www.youtube.com/feeds/videos.xml?channel_id=UCHGMBrXUzClgjEzBMei-Jdw
+    homepage: https://www.youtube.com/@ledessousdescartesarte
+    categories: [video_picks]
+    language: fr
+    type: journalism
+    weight: 0.80
+    enabled: true
+    verification:
+      status: verified
+      checked_at: "2026-11-28"
+      http_status: 200
+      entry_count: 15
+      notes: YouTube Atom feed for channel UCHGMBrXUzClgjEzBMei-Jdw.
+
+  - id: razao_automovel
+    name: Razão Automóvel (YouTube)
+    url: https://www.youtube.com/feeds/videos.xml?channel_id=UC8qGyNRvqLz0ebSljdsB4jw
+    homepage: https://www.youtube.com/@razaoautomovel
+    categories: [video_picks]
+    language: pt
+    type: journalism
+    weight: 0.70
+    enabled: true
+    verification:
+      status: verified
+      checked_at: "2026-11-28"
+      http_status: 200
+      entry_count: 15
+      notes: YouTube Atom feed for channel UC8qGyNRvqLz0ebSljdsB4jw.

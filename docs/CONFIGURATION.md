@@ -90,7 +90,7 @@ Secrets are never logged, never stored in SQLite and never included in
 | `max_retries` | `4` | 0–10 |
 | `retry_base_seconds` | `2` | exponential base |
 | `retry_max_seconds` | `60` | must be ≥ base |
-| `message_delay_seconds` | `1` | pause between category messages |
+| `message_delay_seconds` | `1` | pause between delivered messages (the digest is one message) |
 | `footer_prefix` | `DI` | footer label |
 
 ### `collection`

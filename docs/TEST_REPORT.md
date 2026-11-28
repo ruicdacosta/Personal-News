@@ -1,8 +1,8 @@
 # Test and verification report
 
-Recorded at the end of phase 6 on 2026-11-27. Everything here was executed in
-Docker against the working tree; no test used the internet, a real Discord
-webhook or the production database.
+Recorded at the end of phase 6 on 2026-11-27, updated at the end of phase 8 on
+2026-11-28. Everything here was executed in Docker against the working tree; no
+test used the internet, a real Discord webhook or the production database.
 
 ## Environment
 
@@ -23,8 +23,8 @@ webhook or the production database.
 | Lint | `ruff check src tests` | all checks passed, 71 files |
 | Format | `ruff format --check src tests` | 71 files already formatted |
 | Types | `mypy src` | success, 38 source files |
-| Tests | `pytest` | 322 passed in 16.18 s |
-| Coverage | `pytest --cov --cov-report=term` | 87% total, 322 passed |
+| Tests | `pytest` | 325 passed in 16 s |
+| Coverage | `pytest --cov --cov-report=term` | 87% total, 325 passed |
 | Compose | `docker compose config --quiet` | exit 0 |
 | Runtime image | `docker build --target runtime -t daily-intelligence:0.1.0 .` | built |
 | Image identity | `docker image inspect ...` | `User=10001:10001`, `ExposedPorts=null` |
@@ -47,6 +47,15 @@ refusal, backup, cleanup, restore, healthcheck) but its formatting branches are
 not all covered. Core ranking, persistence and delivery logic is above the 80%
 target.
 
+## Phase 8 update (2026-11-28)
+
+The single-message digest and the YouTube sources landed on top of phase 7. The
+full gate re-ran green in the dev image: `ruff check`, `ruff format --check`,
+`mypy src` and `pytest` (325 tests, no live network, no real webhook). The live
+`validate-feeds --live` pass reported all 43 enabled sources healthy and the
+local preview of the 2026-11-28 edition rendered exactly one message within all
+Discord limits.
+
 ## Test groups
 
 | Group | What it proves |
@@ -58,7 +67,7 @@ target.
 | `tests/unit/test_clustering.py` | URL, exact title, fuzzy and TF-IDF escalation, window, determinism |
 | `tests/unit/test_scoring.py` | formula, half-life, component bounds, rejection reasons |
 | `tests/unit/test_selection.py` | caps, history, diversity fallback, tie-breaks |
-| `tests/unit/test_discord_payloads.py` | escaping, links, 2,000/10/6,000 limits, splitting, truncation, hashes |
+| `tests/unit/test_discord_payloads.py` | escaping, links, 2,000/10/6,000 limits, one-message layout, compact descriptions, truncation, hashes |
 | `tests/unit/test_discord_client.py` | confirmed, 429, 5xx, 4xx, connect error, read timeout, redaction |
 | `tests/unit/test_schedule.py` | normal day, spring shift, autumn fold, instant dedupe, next slot |
 | `tests/integration/test_collection.py` | persistence, source health, run record, failure isolation |
@@ -80,7 +89,7 @@ docker run --rm --read-only --tmpfs /tmp:size=16m,mode=1777 \
   daily-intelligence:0.1.0 validate-config --json
 ```
 
-Result: exit 0, 41 enabled sources, 8 enabled categories, publication disabled,
+Result: exit 0, 43 enabled sources, 9 enabled categories, publication disabled,
 no webhook present.
 
 A seeded data volume was then used to start the scheduler:

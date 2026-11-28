@@ -13,17 +13,47 @@ no AI API.
 ## What it does
 
 - Polls curated feeds every three hours, plus a pre-dawn catch-up.
-- Classifies into eight categories with bilingual keyword rules.
+- Classifies into nine categories with bilingual keyword rules, including a
+  dedicated Video Picks category for the curated YouTube channels.
 - De-duplicates and clusters the same story across outlets.
 - Scores each story on relevance, freshness, source preference, personal interest
   and novelty — every component recorded and explainable.
 - Freezes one immutable edition per day, with a durable delivery outbox.
-- Sends a header plus one message per non-empty category to a single Discord
-  webhook, with local preview and explicit reconciliation.
+- Sends exactly one Discord message per edition: a short header, plus one embed
+  per non-empty category, each story summarised in about ten words with its source
+  and a safe link. With local preview and explicit reconciliation.
+
+## Digest format
+
+The notification is deliberately compact. A single message carries the edition
+header (date, story/category counts, source health) and one embed per category.
+Each story line is short enough to scan:
+
+```
+**International News**
+• [Headline](https://example.com/story) — first ten words of the summary… · Source · 2 h
+```
+
+Descriptions are truncated to ten words, the source name and age are kept, and
+alternate outlets are added only when the message still fits Discord's limits.
+Long editions fall back to shorter descriptions instead of splitting into more
+than one notification.
+
+## Sources
+
+- 43 feed sources are configured; a live pass (`validate-feeds --live`) reported
+  all of them healthy after the fixes below.
+- `windpowermonthly` and `space_com` previously failed because the configured
+  endpoints redirected through plain HTTP, which the SSRF policy refuses. They now
+  point at the final HTTPS RSS endpoints, and the latest collection reported zero
+  failed sources.
+- YouTube channels `Le Dessous des Cartes` (ARTE) and `Razão Automóvel` are collected
+  through the official YouTube Atom feeds into the `video_picks` category, where
+  they appear as short video lines with a clickable link.
 
 ## What it deliberately does not do
 
-No dashboard, no inbound ports, no bot gateway, no article scraping, no LLM
+No dashboard, no inbound ports, no bot gateway yet, no article scraping, no LLM
 summaries, no translation by default, no paid dependencies.
 
 ## Layout

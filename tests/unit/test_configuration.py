@@ -18,9 +18,9 @@ from tests.conftest import FAKE_PRODUCTION_WEBHOOK, FAKE_TEST_WEBHOOK
 def test_repository_configuration_is_valid(config_dir: Path) -> None:
     config = load_config(config_dir, environ={})
     assert config.settings.app.timezone == "Europe/Lisbon"
-    assert len(config.categories) == 8
+    assert len(config.categories) == 9
     assert len(config.sources) >= 20
-    assert len(config.enabled_categories()) == 8
+    assert len(config.enabled_categories()) == 9
     assert len(config.version) == 12
     assert config.settings.publication.enabled is False
 

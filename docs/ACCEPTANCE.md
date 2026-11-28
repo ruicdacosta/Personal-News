@@ -27,7 +27,7 @@ verified, not what was merely implemented. Dates are the verification dates.
 | A20 | One appearance per story and category per edition | edition tests assert unique story/category snapshots | met |
 | A21 | Immutable edition frozen before send | edition tests assert idempotent prepare and immutable snapshots | met |
 | A22 | Outbox payload hash verified before delivery | publishing tests cover tampering detection | met |
-| A23 | Discord limits and escaping | payload tests cover 2,000/10/6,000 limits, splitting, escaping and mentions | met |
+| A23 | Discord limits and escaping | payload tests cover 2,000/10/6,000 limits, one-message layout, compact descriptions, escaping and mentions | met |
 | A24 | Confirmed delivery never repeated | publishing and scheduler tests cover idempotent restart | met |
 | A25 | Ambiguous outcomes never auto-resent | delivery state-machine tests cover timeout/5xx/crash recovery | met |
 | A26 | Operator reconciliation | `reconcile-delivery` tests cover confirmed/failed/skipped/retryable | met |
@@ -46,6 +46,6 @@ verified, not what was merely implemented. Dates are the verification dates.
 | A39 | No secrets in the repository | `.env` ignored; config contains no webhook; tests use fake URLs | met |
 | A40 | No deployment, merge to `main` or tag | branch `feat/daily-intelligence-mvp`; no remote push | met (local only) |
 | A41 | Real Discord delivery | deliberately not performed; mock transport only | not tested by design |
-| A42 | Live feed inventory | 41 feeds verified on 2026-11-25, recorded in `docs/RSS_SOURCES.md` | met (recorded) |
+| A42 | Live feed inventory | 43 feeds verified on 2026-11-28, recorded in `docs/RSS_SOURCES.md` | met (recorded) |
 | A43 | Push to GitHub | blocked until the owner adds the write-enabled deploy key | blocked |
 | A44 | License | owner has not chosen one; no license file added | open by owner |

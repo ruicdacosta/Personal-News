@@ -27,9 +27,12 @@ is not delivery history.
 
 ## Payloads
 
-One header message, then one or more messages per non-empty category. A category
-is split across messages when it would exceed a Discord limit. Each message is a
-plain content line plus up to ten story embeds.
+One message carries the whole edition. The header lives in the message content;
+each non-empty category becomes an embed (one category may split into continuation
+embeds with a `(cont.)` suffix when a single description would exceed the embed
+description limit). When the aggregate embed text budget would be exceeded, the
+earliest categories overflow into the message content rather than becoming extra
+notifications.
 
 Enforced limits:
 

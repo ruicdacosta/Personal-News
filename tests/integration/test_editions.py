@@ -47,7 +47,7 @@ def test_prepare_freezes_edition_snapshots_history_and_outbox(
     assert result.edition["article_count"] == 2
     assert result.edition["scheduled_publish_at"] == "2026-11-25T07:00:00Z"
     assert result.edition["cutoff_at"] == "2026-11-25T07:00:00Z"
-    assert result.message_count >= 2
+    assert result.message_count == 1
 
     rows = repository.edition_articles(result.edition["id"])
     assert len(rows) == 2
@@ -70,7 +70,7 @@ def test_prepare_freezes_edition_snapshots_history_and_outbox(
     assert {row["edition_date"] for row in history} == {EDITION_DATE}
 
     outbox = repository.outbox(result.edition["id"])
-    assert outbox[0]["kind"] == "header"
+    assert outbox[0]["kind"] == "digest"
     assert all(message["state"] == "pending" for message in outbox)
     assert all(message["payload_hash"] for message in outbox)
     header = json.loads(outbox[0]["payload_json"])
@@ -141,7 +141,7 @@ def test_preview_does_not_freeze_or_write_history(
     view = EditionService(configuration, repository, clock=frozen_clock).preview()
 
     assert view.edition["story_count"] == 2
-    assert view.messages[0].kind == "header"
+    assert view.messages[0].kind == "digest"
     counts = (
         database.connect()
         .execute(
@@ -191,7 +191,7 @@ def test_empty_edition_has_a_single_header_message(
     assert result.message_count == 1
     outbox = repository.outbox(result.edition["id"])
     assert len(outbox) == 1
-    assert outbox[0]["kind"] == "header"
+    assert outbox[0]["kind"] == "digest"
 
 
 def test_edition_id_is_deterministic(

@@ -44,7 +44,7 @@ def test_validate_config_json(config_dir: Path, capsys: pytest.CaptureFixture[st
     assert main(["--config-dir", str(config_dir), "validate-config", "--json"]) == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["status"] == "ok"
-    assert payload["categories"]["enabled"] == 8
+    assert payload["categories"]["enabled"] == 9
     assert payload["publication"]["enabled"] is False
 
 
