@@ -87,6 +87,7 @@ is recorded below.
 | D46 | Two story tiles per desktop row; invisible blank inline fields fill Discord's third slot and pad a short category so every new theme starts on a fresh row | the owner preferred two tiles per row and asked that a new category not share a line with the previous one; blank fields use the available inline slots instead of adding messages or embeds | yes |
 | D47 | Even shipped per-category caps (International 2, Portugal 4, Politics 2, AI 2, Robotics 4, Energy 2, Scientific 2, Space 2, Video Picks 2) and a global `min_score` of 40 | the owner asked for even story counts so no category leaves a half-empty row; at 55 several categories had only one eligible story, so the floor was lowered while keeping caps as ceilings and deterministic score-first selection | yes |
 | D48 | Preferred layout is one coloured embed per non-empty category, each with two-column inline tiles; the shared grid and description-line embeds are fallbacks | the owner asked why the digest split into two grid embeds and preferred category-separated embeds; the two YouTube thumbnails stay in their own strip; 8 category embeds plus 2 video cards reach Discord's 10-embed limit exactly, so oversized editions shorten styles then fall back to the shared grid | yes |
+| D49 | Deploy from `/srv/homeserver/daily-intelligence` as a registered `hs` stack with `restart: unless-stopped`, `TZ=Europe/Lisbon`, required `env_file`, bind-mounted `./data:/app/data`, no published ports and central SQLite backup | the owner explicitly asked to enable and start the scheduler with the same architecture as the other homeserver services; the webhook stays only in the 600 `.env`, and an already published edition is not resent on startup | yes |
 
 ## Verification evidence
 
@@ -161,6 +162,8 @@ is recorded below.
 | 2026-11-28 | even-cap preview | `preview --date 2026-11-28 --json` on throwaway DB | one message, 22 stories (20 grid tiles + 2 videos), every category on whole two-tile rows, 30 fields in `[24, 6]` embeds, 5,779/6,000 embed text, two video thumbnails, no duplicate tiles, all Discord limits respected |
 | 2026-11-28 | per-category gate | `ruff check`, `ruff format --check`, `mypy src`, `pytest -q` | all checks passed; 71 files formatted; 38 source files typed; 342 tests collected and passing |
 | 2026-11-28 | per-category preview | `preview --date 2026-11-28 --json` on throwaway DB | one message, 10 embeds (8 titled category embeds plus 2 video cards), 20 tiles on whole rows with 10 blank spacers, unchanged thumbnails, 5,950/6,000 embed text, all Discord limits respected |
+| 2026-11-28 | homeserver deployment | `hs check`, `hs up daily-intelligence`, `docker ps`, `docker logs` | all compose files valid; container running and healthy with no published ports, bind-mounted data and `restart=unless-stopped`; scheduler started with all collection, prepare, publish, deadline, heartbeat, maintenance and cleanup jobs registered |
+| 2026-11-28 | deployment verification | `docker exec` environment probe, `hs doctor`, read-only SQLite query | `DI__PUBLICATION__ENABLED=true`, `TZ=Europe/Lisbon`, webhook set without printing it; doctor lists the stack and its 600 `.env`; only the already confirmed 2026-11-28 edition exists, so startup did not resend it |
 
 | 2026-11-25 | dev image | `docker build --target dev -t daily-intelligence-dev .` | built |
 | 2026-11-25 | runtime image | `docker build --target runtime -t daily-intelligence:0.1.0 .` | built |
@@ -172,9 +175,11 @@ is recorded below.
 ## Open questions for the owner
 
 1. License: none chosen. Add `LICENSE` when decided.
-2. Production Discord webhook URL and channel: not supplied, not requested in
-   chat. Owner must place it in `.env` or a secret file on the server.
-3. Deployment to the home server: explicitly out of scope for this session.
+2. Production Discord webhook URL and channel: configured in the server's
+   git-ignored `.env`; it was never printed, committed or stored in SQLite.
+3. Deployment to the home server: completed on explicit owner authorization;
+   the stack runs from `/srv/homeserver/daily-intelligence` and is managed with
+   `hs`. The feature branch was not merged to `main` and no tag was created.
 
 ## Blockers
 

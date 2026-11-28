@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Homeserver deployment note: the long-running scheduler runs from
+  `/srv/homeserver/daily-intelligence` as a registered `hs` stack with a 600
+  `.env`, bind-mounted SQLite data, no published ports, central restic backup and
+  `restart: unless-stopped`. Publication is armed on the server only; the first
+  automatic send after deployment was the next 07:00 Europe/Lisbon edition.
 - Single-notification Discord digest: one message per edition with a short
   `# News — <date>` header in the message content and a small trailing source-health
   note (`DI · N healthy · M failed`). Preferred layout is one coloured embed per

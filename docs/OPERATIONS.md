@@ -147,6 +147,25 @@ Operational state is persisted in SQLite, so it survives restarts:
 `healthcheck` also reports database reachability, schema version, source health
 and heartbeat staleness.
 
+## Homeserver deployment
+
+The owner's homeserver runs this stack from `/srv/homeserver/daily-intelligence`,
+registered in `hs` alongside the other services:
+
+```bash
+hs up daily-intelligence
+hs logs daily-intelligence
+hs down daily-intelligence
+```
+
+The deployed compose file uses `restart: unless-stopped`, `TZ=Europe/Lisbon`, a
+read-only `./config` mount, a writable `./data:/app/data` bind mount, no published
+ports and a healthcheck. Secrets stay in the git-ignored `.env` (mode `600`);
+`DI__PUBLICATION__ENABLED=true` arms the 07:00 send, and the webhook URL is never
+passed on a command line or stored in SQLite. The central homeserver backup
+copies `/app/data/news.sqlite3` into the daily restic staging set. Starting the
+stack does not resend an edition already marked `published`.
+
 ## Recovery rules
 
 - A confirmed delivery is never sent again.
