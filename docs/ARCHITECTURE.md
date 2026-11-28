@@ -21,7 +21,7 @@ processing/selection.py       greedy, capped, history-aware selection
   ▼
 services/editions.py     immutable edition + story snapshots + outbox
   ▼
-publishers/discord.py    edition digest payloads (one message, inline three-column story grid with video thumbnail strip and category fallback), Markdown escaping, limits
+publishers/discord.py    edition digest payloads (one message, two-column inline story grid with blank row padding, video thumbnail strip and category fallback), Markdown escaping, limits
 services/publishing.py   durable delivery state machine and retries
   ▼
 Discord webhook

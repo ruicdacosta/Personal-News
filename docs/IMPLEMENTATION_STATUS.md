@@ -83,7 +83,8 @@ is recorded below.
 | D42 | Webhook deletion is opt-in: a daily `discord-cleanup` job deletes this webhook's confirmed messages older than seven days (404 = already gone), and a manual `cleanup-messages` requires `--dry-run` or `--confirm` | the owner asked for automatic weekly cleanup; webhooks can delete only their own messages, so other content is never touched | yes |
 | D43 | `candidate_articles()` excludes disabled sources | a removed feed must stop contributing to new editions; history and immutable edition snapshots keep their rows | yes |
 | D44 | `nature` replaced by `science_org_news` | Nature serves an HTML challenge/CSP document to the container, which the safe XML parser rejects | yes |
-| D45 | Preferred digest layout is a three-column inline field grid with a separate video thumbnail strip | the owner asked for one story per tile in three columns; inline fields cannot carry images, so the two YouTube stories keep their thumbnails in a short strip and are not duplicated as tiles; per-category embeds remain the final fallback | yes |
+| D45 | Preferred digest layout is an inline field grid with a separate video thumbnail strip (column count later superseded by D46) | the owner asked for one story per tile; inline fields cannot carry images, so the two YouTube stories keep their thumbnails in a short strip and are not duplicated as tiles; per-category embeds remain the final fallback | yes |
+| D46 | Two story tiles per desktop row; invisible blank inline fields fill Discord's third slot and pad a short category so every new theme starts on a fresh row | the owner preferred two tiles per row and asked that a new category not share a line with the previous one; blank fields use the available inline slots instead of adding messages or embeds | yes |
 
 ## Verification evidence
 
@@ -149,8 +150,10 @@ is recorded below.
 | 2026-11-28 | final gate | `ruff check`, `ruff format --check`, `mypy src`, `pytest -q` | all checks passed; 71 files formatted; 38 source files typed; 335 tests pass |
 | 2026-11-28 | fallback/age/PT preview | `preview --date 2026-11-25 --json` on throwaway DB | one message, 19-char header, 8 embed sections (all non-empty categories), age labels present, zero The Portugal News stories |
 | 2026-11-28 | disabled-source regression | `pytest tests/integration/test_processing.py` | articles from disabled sources excluded from new candidates |
-| 2026-11-28 | grid layout | `pytest tests/unit/test_discord_payloads.py tests/integration/test_editions.py` | inline three-column tiles, 25-field chunking, video thumbnail strip with no duplicate tiles, field length caps, category fallback and age labels covered |
+| 2026-11-28 | grid layout | `pytest tests/unit/test_discord_payloads.py tests/integration/test_editions.py` | inline two-column tiles with blank spacers, category row breaks, whole-row 24-field chunking under the 25-field cap, video thumbnail strip with no duplicate tiles, field length caps, category fallback and age labels covered |
 | 2026-11-28 | grid layout preview | `preview --date 2026-11-28 --json` on throwaway DB | one message, inline grid tiles, two video thumbnails, source-health note, all Discord limits respected |
+| 2026-11-28 | two-column gate | `ruff check`, `ruff format --check`, `mypy src`, `pytest -q` | all checks passed; 71 files formatted; 38 source files typed; 340 tests collected and passing |
+| 2026-11-28 | two-column preview | `preview --date 2026-11-28 --json` on throwaway DB | one message, two tiles per row with blank third slots, each category starting on a fresh row, two video thumbnails, all Discord limits respected |
 
 | 2026-11-25 | dev image | `docker build --target dev -t daily-intelligence-dev .` | built |
 | 2026-11-25 | runtime image | `docker build --target runtime -t daily-intelligence:0.1.0 .` | built |

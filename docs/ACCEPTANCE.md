@@ -27,7 +27,7 @@ verified, not what was merely implemented. Dates are the verification dates.
 | A20 | One appearance per story and category per edition | edition tests assert unique story/category snapshots | met |
 | A21 | Immutable edition frozen before send | edition tests assert idempotent prepare and immutable snapshots | met |
 | A22 | Outbox payload hash verified before delivery | publishing tests cover tampering detection | met |
-| A23 | Discord limits and escaping | payload tests cover 2,000/10/25/6,000 limits, one-message grid layout, video thumbnail strip, compact descriptions, escaping and mentions | met |
+| A23 | Discord limits and escaping | payload tests cover 2,000/10/25/6,000 limits, one-message two-column grid with blank row padding and category breaks, video thumbnail strip, compact descriptions, escaping and mentions | met |
 | A24 | Confirmed delivery never repeated | publishing and scheduler tests cover idempotent restart | met |
 | A25 | Ambiguous outcomes never auto-resent | delivery state-machine tests cover timeout/5xx/crash recovery | met |
 | A26 | Operator reconciliation | `reconcile-delivery` tests cover confirmed/failed/skipped/retryable | met |

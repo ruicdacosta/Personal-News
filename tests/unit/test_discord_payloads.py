@@ -7,7 +7,9 @@ from datetime import UTC, datetime, timedelta
 
 from daily_intelligence.publishers.discord import (
     _STORY_STYLES,
+    BLANK_FIELD_MARKER,
     GRID_COLUMNS,
+    INLINE_FIELDS_PER_ROW,
     MAX_CONTENT_CHARS,
     MAX_EMBED_TEXT_CHARS,
     MAX_FIELD_NAME_CHARS,
@@ -81,6 +83,11 @@ def _embed_text(embed: dict[str, object]) -> int:
     return _embed_text_length(embed)  # type: ignore[arg-type]
 
 
+def _tiles(fields: list[dict[str, object]]) -> list[dict[str, object]]:
+    """Story fields only; blank spacer fields are layout, not content."""
+    return [field for field in fields if field["name"] != BLANK_FIELD_MARKER]
+
+
 def test_compact_description_keeps_first_thirty_words() -> None:
     words = [f"word{index}" for index in range(40)]
     text = " ".join(words)
@@ -123,10 +130,12 @@ def test_edition_is_exactly_one_message_with_grid_tiles() -> None:
     assert len(embeds) == 1
     assert embeds[0]["color"] == 0x3498DB
     fields = embeds[0]["fields"]
-    assert len(fields) == 2
+    assert len(fields) == 3  # two tiles plus the blank third slot of the row
     assert all(field["inline"] is True for field in fields)
     assert fields[0]["name"] == "INTL · [Story number 0](https://example.com/story-0)"
     assert fields[1]["name"] == "INTL · [Story number 1](https://example.com/story-1)"
+    assert fields[2]["name"] == BLANK_FIELD_MARKER
+    assert fields[2]["value"] == BLANK_FIELD_MARKER
     assert fields[0]["value"] == (
         "A short description of the story. · Example Source · 1 h · 2026-11-25T06:00:00Z"
     )
@@ -139,15 +148,40 @@ def test_edition_is_exactly_one_message_with_grid_tiles() -> None:
     assert message.payload_hash == payload_hash(message.payload)
 
 
-def test_grid_tiles_render_as_three_inline_columns() -> None:
+def test_grid_tiles_render_as_two_columns_with_blank_padding() -> None:
     messages = _messages((_category(6),))
     fields = messages[0].payload["embeds"][0]["fields"]
-    assert GRID_COLUMNS == 3
-    assert len(fields) == 6
+    assert GRID_COLUMNS == 2
+    assert INLINE_FIELDS_PER_ROW == 3
+    assert len(fields) == 9  # three rows of two tiles plus one blank each
     assert all(field["inline"] is True for field in fields)
-    assert [field["name"] for field in fields] == [
+    assert [field["name"] for field in _tiles(fields)] == [
         f"INTL · [Story number {index}](https://example.com/story-{index})" for index in range(6)
     ]
+    assert [index for index, field in enumerate(fields) if field["name"] == BLANK_FIELD_MARKER] == [
+        2,
+        5,
+        8,
+    ]
+
+
+def test_new_category_starts_on_a_fresh_row() -> None:
+    categories = (
+        _category(3, id="international", name="International News", order=0),
+        _category(2, id="energy", name="Energy and Sustainability", order=1, color="#2ECC71"),
+    )
+    fields = _messages(categories)[0].payload["embeds"][0]["fields"]
+    names = [str(field["name"]) for field in fields]
+
+    assert names[0].startswith("INTL · ")
+    assert names[6].startswith("ENERGY · ")  # first slot of a new row
+    assert [index for index, name in enumerate(names) if name == BLANK_FIELD_MARKER] == [
+        2,
+        4,
+        5,
+        8,
+    ]
+    assert str(_tiles(fields)[3]["name"]).startswith("ENERGY · ")
 
 
 def test_single_message_keeps_categories_in_order() -> None:
@@ -160,7 +194,7 @@ def test_single_message_keeps_categories_in_order() -> None:
     embeds = messages[0].payload["embeds"]
     assert len(embeds) == 1
     assert embeds[0]["color"] == 0x3498DB
-    names = [str(field["name"]) for field in embeds[0]["fields"]]
+    names = [str(field["name"]) for field in _tiles(embeds[0]["fields"])]
     assert [name.split(" · ")[0] for name in names] == ["INTL", "ENERGY"]
 
 
@@ -264,7 +298,8 @@ def test_video_stories_are_not_duplicated_as_grid_tiles() -> None:
     embeds = messages[0].payload["embeds"]
 
     assert "fields" in embeds[0]
-    assert len(embeds[0]["fields"]) == 1
+    assert len(_tiles(embeds[0]["fields"])) == 1
+    assert len(embeds[0]["fields"]) == 1  # no trailing padding after the last tile
     assert len(embeds) == 3
     assert all("thumbnail" in embed for embed in embeds[1:])
     rendered = json.dumps(messages[0].payload)
@@ -304,13 +339,15 @@ def test_large_edition_uses_multiple_grid_embeds() -> None:
     assert sum(_embed_text(embed) for embed in embeds) <= MAX_EMBED_TEXT_CHARS
 
     fields = [field for embed in embeds for field in embed["fields"]]
-    assert len(fields) == 32
-    assert [len(embed["fields"]) for embed in embeds] == [25, 7]
+    tiles = _tiles(fields)
+    assert len(tiles) == 32
+    assert len(fields) == 48  # 32 tiles plus 16 blank spacers
+    assert [len(embed["fields"]) for embed in embeds] == [24, 24]
     assert all(field["inline"] is True for field in fields)
     assert len(fields[0]["name"]) <= MAX_FIELD_NAME_CHARS
     assert len(fields[0]["value"]) <= MAX_FIELD_VALUE_CHARS
-    assert "Story 0-0" in fields[0]["name"]
-    assert "Story 7-3" in fields[-1]["name"]
+    assert "Story 0-0" in tiles[0]["name"]
+    assert "Story 7-3" in tiles[-1]["name"]
 
 
 def test_category_fallback_keeps_every_category() -> None:

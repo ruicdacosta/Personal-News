@@ -38,7 +38,7 @@ gateway, inbound ports.
 | Max per edition | 32 distinct stories |
 | Raw article retention | 90 days |
 | Edition metadata retention | indefinite (configurable) |
-| Discord layout | one message per edition: short `# News — date` header in content, inline grid tiles (three columns on desktop) with a thumbnail strip for video stories, fallback to one embed per category, small source-health note at the end |
+| Discord layout | one message per edition: short `# News — date` header in content, two-column inline grid with blank row padding and a thumbnail strip for video stories, fallback to one embed per category, small source-health note at the end |
 | Article scraping | off |
 | Translation | off (`provider: none`), original-language fallback |
 | Publication armed | **false** on a fresh install |
@@ -178,10 +178,12 @@ bounded in-flight work, persists state and releases locks.
 ## 10. Digest and Discord delivery
 
 One message per edition: a short header (`# News — <local date>`) in the message
-content, then stories as inline embed fields — three fields per row on desktop,
-one story per tile. Each tile carries a short category tag, clickable headline,
-compact description, source, age and absolute timestamp. YouTube stories use a
-small strip of thumbnail cards instead of tiles and are not duplicated. When an
+content, then stories as inline embed fields — two story tiles per row on desktop,
+one story per tile. Invisible blank fields fill Discord's third inline slot and pad
+a short category so each new theme starts on a fresh row. Each tile carries a short
+category tag, clickable headline, compact description, source, age and absolute
+timestamp. YouTube stories use a small strip of thumbnail cards instead of tiles
+and are not duplicated. When an
 edition cannot fit Discord's field or text budget, the builder shortens metadata
 and then falls back to one coloured embed per non-empty category, with
 continuation lines overflowing into the message content instead of adding

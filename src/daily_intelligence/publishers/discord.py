@@ -5,14 +5,16 @@ same JSON, which is why the outbox can store an immutable hash. Transport is
 separate and injectable, so tests never touch the network.
 
 One edition is one Discord message. The header lives in the message content and
-stories are rendered as inline embed fields: three fields per row on desktop,
-one story per tile. Each tile carries a short category tag, clickable headline,
-compact description (thirty words by default), source, age and timestamp.
-YouTube stories are kept in a separate strip of small cards so their thumbnails
-survive; they are not duplicated as grid tiles. If the edition is too large for
-Discord's hard limits, the builder progressively shortens descriptions and
-metadata instead of splitting the notification into several messages. Every
-non-empty category keeps its own embed section in the final fallback layout.
+stories are rendered as inline embed fields: two story tiles per row on desktop,
+with invisible spacer fields filling Discord's three-slot inline row. Each new
+category starts on a fresh row, padded with the same blank fields. Every tile
+carries a short category tag, clickable headline, compact description (thirty
+words by default), source, age and timestamp. YouTube stories are kept in a
+separate strip of small cards so their thumbnails survive; they are not
+duplicated as grid tiles. If the edition is too large for Discord's hard limits,
+the builder progressively shortens descriptions and metadata instead of splitting
+the notification into several messages. Every non-empty category keeps its own
+embed section in the final fallback layout.
 
 Discord limits enforced here (per message): 2,000 characters of content, 10
 embeds, 25 fields per embed and 6,000 characters of embed text. Every payload
@@ -44,7 +46,12 @@ MAX_FIELD_NAME_CHARS = 256
 MAX_FIELD_VALUE_CHARS = 1024
 MAX_FOOTER_CHARS = 2048
 MAX_FIELDS_PER_EMBED = 25
-GRID_COLUMNS = 3
+# Discord shows three inline fields per row on desktop. Two are stories; the
+# third is an invisible spacer, so the grid reads as two tiles per row.
+INLINE_FIELDS_PER_ROW = 3
+GRID_COLUMNS = 2
+GRID_FIELDS_PER_EMBED = (MAX_FIELDS_PER_EMBED // INLINE_FIELDS_PER_ROW) * INLINE_FIELDS_PER_ROW
+BLANK_FIELD_MARKER = "\u200b"
 MAX_GRID_TAG_CHARS = 12
 MAX_ALTERNATE_LINKS = 3
 MAX_STORY_TITLE_CHARS = 140
@@ -383,16 +390,21 @@ def _grid_field_value(story: DigestStory, style: _StoryStyle, now: datetime) -> 
     return truncate(" · ".join(parts), MAX_FIELD_VALUE_CHARS)
 
 
+def _blank_field() -> dict[str, Any]:
+    """Invisible inline field that pads a row without showing visible text."""
+    return {"name": BLANK_FIELD_MARKER, "value": BLANK_FIELD_MARKER, "inline": True}
+
+
 def _grid_embed(fields: list[dict[str, Any]], color: str) -> dict[str, Any]:
-    """An embed whose inline fields render as a three-column grid on desktop."""
+    """An embed whose inline fields render as two story tiles per row on desktop."""
     return {"color": _color_value(color), "fields": fields}
 
 
 def _chunk_fields(fields: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
-    """Split fields at Discord's 25-fields-per-embed limit."""
+    """Split fields on whole rows, staying below Discord's 25-fields-per-embed limit."""
     return [
-        fields[index : index + MAX_FIELDS_PER_EMBED]
-        for index in range(0, len(fields), MAX_FIELDS_PER_EMBED)
+        fields[index : index + GRID_FIELDS_PER_EMBED]
+        for index in range(0, len(fields), GRID_FIELDS_PER_EMBED)
     ]
 
 
@@ -425,12 +437,23 @@ def _try_grid_build(
     video_ids = {id(story) for _, story in videos}
 
     fields: list[dict[str, Any]] = []
+    row_position = 0
     for category in ordered:
-        for story in sorted(
-            category.stories, key=lambda item: (-item.published_at.timestamp(), item.title)
-        ):
-            if id(story) in video_ids:
-                continue
+        tiles = [
+            story
+            for story in sorted(
+                category.stories, key=lambda item: (-item.published_at.timestamp(), item.title)
+            )
+            if id(story) not in video_ids
+        ]
+        if not tiles:
+            continue
+        # A new theme always starts on its own row; fill the tail of the
+        # previous row with invisible fields so no category shares a line.
+        while row_position:
+            fields.append(_blank_field())
+            row_position = (row_position + 1) % INLINE_FIELDS_PER_ROW
+        for story in tiles:
             fields.append(
                 {
                     "name": _grid_field_name(category, story, style),
@@ -438,6 +461,12 @@ def _try_grid_build(
                     "inline": True,
                 }
             )
+            row_position = (row_position + 1) % INLINE_FIELDS_PER_ROW
+            if row_position == GRID_COLUMNS:
+                # Discord gives inline fields three slots per row; the third
+                # slot is blank so exactly two stories show side by side.
+                fields.append(_blank_field())
+                row_position = (row_position + 1) % INLINE_FIELDS_PER_ROW
 
     embeds: list[dict[str, Any]] = []
     total_text = 0
@@ -620,8 +649,9 @@ def build_digest_messages(
 ) -> tuple[DiscordMessage, ...]:
     """Build the whole edition as exactly one Discord message.
 
-    Inline story tiles are preferred; three fields per row give a compact grid
-    on desktop. YouTube stories use a small thumbnail strip instead of tiles.
+    Inline story tiles are preferred; two tiles per row give a compact grid on
+    desktop, with blank fields padding the row and each category starting fresh.
+    YouTube stories use a small thumbnail strip instead of tiles.
     Per-category embeds remain the final fallback. The source-health note is
     attached to the last embed footer.
     """
