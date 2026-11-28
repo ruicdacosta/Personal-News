@@ -99,4 +99,4 @@ All notable changes to this project are documented here. The format follows
   defaults < YAML < environment precedence.
 - Complete operator documentation set: architecture, installation,
   configuration, Discord setup, security review, troubleshooting, backup/restore,
-  acceptance matrix and test report.
+  acceptance matrix, test report and handoff.

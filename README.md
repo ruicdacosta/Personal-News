@@ -55,6 +55,7 @@ docs/                     specification, architecture, operations
 | `docs/BACKUP_RESTORE.md` | backup and restore procedure |
 | `docs/DEVELOPMENT.md` | local development in Docker |
 | `docs/TEST_REPORT.md` | actual test and verification results |
+| `docs/HANDOFF.md` | current state, owner next steps, known limitations |
 
 ## Quick start
 

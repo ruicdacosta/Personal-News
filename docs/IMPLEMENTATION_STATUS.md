@@ -5,7 +5,7 @@ Updated at every milestone. `docs/IMPLEMENTATION_SPEC.md` is the contract.
 
 - Version: 0.1.0 (development)
 - Branch: `feat/daily-intelligence-mvp`
-- Last updated: 2026-11-27
+- Last updated: 2026-11-28
 
 ## Milestones
 
@@ -18,7 +18,7 @@ Updated at every milestone. `docs/IMPLEMENTATION_SPEC.md` is the contract.
 | 4 | immutable editions, preview, Discord formatting, outbox, recovery | done |
 | 5 | scheduler, reconciliation, DST, retention, backup | done |
 | 6 | security review, acceptance matrix, Docker smoke, docs | done |
-| 7 | final review and handoff | in progress |
+| 7 | final review and handoff | done |
 
 Status vocabulary: `done`, `in progress`, `blocked`, `not started`. A phase is
 `done` only when its gate in the spec has actually been executed and the evidence
@@ -126,6 +126,8 @@ is recorded below.
 | 2026-11-27 | runtime scheduler smoke | seeded volume, `run`, then SIGTERM | jobs registered, fresh-data catch-up skipped, clean shutdown, no collection run added |
 | 2026-11-27 | runtime healthcheck | `healthcheck --json` | `status: ok`, schema 1, heartbeat 10 s, zero ambiguous messages |
 | 2026-11-27 | documentation set | `docs/ARCHITECTURE.md`, `INSTALLATION.md`, `CONFIGURATION.md`, `DISCORD_SETUP.md`, `SECURITY.md`, `TROUBLESHOOTING.md`, `BACKUP_RESTORE.md`, `ACCEPTANCE.md`, `TEST_REPORT.md` | written and cross-linked from README |
+| 2026-11-28 | phase 7 review | `git diff --check`, secret and unfinished-marker scan, documentation link check | no whitespace errors, no real webhook URLs, no unfinished-work markers, every README doc path exists |
+| 2026-11-28 | handoff | `docs/HANDOFF.md` | state, owner actions, verification snapshot, limitations and repository map recorded |
 
 | 2026-11-25 | dev image | `docker build --target dev -t daily-intelligence-dev .` | built |
 | 2026-11-25 | runtime image | `docker build --target runtime -t daily-intelligence:0.1.0 .` | built |
