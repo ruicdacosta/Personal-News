@@ -150,6 +150,18 @@ def test_environment_overrides_are_typed(config_dir: Path) -> None:
     assert config.settings.storage.database_path == "/srv/daily-intelligence/news.sqlite3"
 
 
+def test_ranking_can_be_overridden_by_environment(config_dir: Path) -> None:
+    config = load_config(
+        config_dir,
+        environ={
+            "DI__RANKING__THRESHOLDS__MIN_SCORE": "61",
+            "DI__RANKING__HISTORY__SUPPRESSION_DAYS": "3",
+        },
+    )
+    assert config.ranking.thresholds.min_score == 61
+    assert config.ranking.history.suppression_days == 3
+
+
 def test_armed_without_webhook_fails_validation(config_dir: Path) -> None:
     config = load_config(config_dir, environ={"DI__PUBLICATION__ENABLED": "true"})
     secrets = resolve_secrets(config, environ={})

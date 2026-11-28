@@ -31,7 +31,7 @@ docker run --rm -v "$PWD:/app" daily-intelligence-dev pytest -q
 
 # Tests with coverage
 docker run --rm -v "$PWD:/app" daily-intelligence-dev \
-  pytest --cov=src/daily_intelligence --cov-report=term-missing
+  pytest --cov --cov-report=term-missing
 
 # One test file
 docker run --rm -v "$PWD:/app" daily-intelligence-dev pytest tests/unit/test_timeutil.py -q

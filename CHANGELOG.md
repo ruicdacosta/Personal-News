@@ -94,3 +94,9 @@ All notable changes to this project are documented here. The format follows
 - CLI: `backup`, `cleanup [--dry-run]` and `restore BACKUP_PATH --confirm`.
 - `docs/OPERATIONS.md`: schedule, lifecycle, locks, retention, backup/restore,
   monitoring and recovery rules.
+- Environment overrides for nested ranking settings
+  (`DI__RANKING__...`) now merge into `ranking.yaml`, matching the documented
+  defaults < YAML < environment precedence.
+- Complete operator documentation set: architecture, installation,
+  configuration, Discord setup, security review, troubleshooting, backup/restore,
+  acceptance matrix and test report.

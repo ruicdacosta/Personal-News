@@ -1,0 +1,132 @@
+# Discord setup
+
+Daily Intelligence sends one header message plus one message per non-empty
+category to a single webhook. It is not a bot, has no gateway connection and
+never opens an inbound port.
+
+## Create the webhooks
+
+1. In Discord, open the target channel and choose **Edit Channel → Integrations →
+   Webhooks → New Webhook**.
+2. Name it, copy the webhook URL, and keep it private.
+3. Create a second webhook in a private test channel. Use it for `test-webhook`
+   and previews; keep the production channel clean.
+
+Put both URLs in `.env`:
+
+```dotenv
+DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/...
+DISCORD_TEST_WEBHOOK_URL=https://discord.com/api/webhooks/...
+```
+
+```bash
+chmod 600 .env
+```
+
+Never commit `.env`, paste a webhook in chat or add it to `config/*.yaml`. The
+loader rejects anything that is not a Discord webhook URL and rejects identical
+test and production URLs.
+
+## Validate before sending
+
+```bash
+docker compose run --rm daily-intelligence validate-config
+```
+
+The output must show `publication: disabled (safe)` until you are ready to arm.
+It reports whether each webhook resolved, without printing the URL.
+
+Collect real feed data:
+
+```bash
+docker compose run --rm daily-intelligence collect
+```
+
+Render the digest locally without sending anything:
+
+```bash
+docker compose run --rm daily-intelligence preview
+docker compose run --rm daily-intelligence preview --date 2026-11-27
+```
+
+Preview may refresh derived processing state, but it never writes an edition,
+delivery history or outbox row.
+
+## Test the webhook
+
+```bash
+docker compose run --rm daily-intelligence test-webhook --confirm
+```
+
+This sends exactly one message to `DISCORD_TEST_WEBHOOK_URL`. It refuses to run
+without `--confirm`, and it refuses if the test webhook is missing or identical
+to production.
+
+## Arm scheduled publication
+
+Both conditions are required:
+
+1. `publication.enabled: true` in `config/settings.yaml`, or
+   `DI__PUBLICATION__ENABLED=true` in `.env`.
+2. A production webhook resolves from `DISCORD_WEBHOOK_URL` or
+   `publication.discord.webhook_file`.
+
+```bash
+docker compose up -d --force-recreate
+docker compose run --rm daily-intelligence validate-config
+```
+
+An armed install prepares at 06:55 and publishes at 07:00 Lisbon time. An
+unarmed install never freezes an edition or writes delivery history, even if a
+webhook happens to be present.
+
+## Manual publish
+
+A manual publish still requires `--confirm`:
+
+```bash
+docker compose run --rm daily-intelligence show-edition 2026-11-27
+docker compose run --rm daily-intelligence publish --date 2026-11-27 --confirm
+```
+
+A confirmed delivery is never repeated. Publishing the same date again is
+refused.
+
+## Recover an uncertain delivery
+
+If the process crashes or a response is uncertain, the message is marked
+`ambiguous` and is never resent automatically. Inspect the Discord channel, then
+record the decision:
+
+```bash
+docker compose exec daily-intelligence healthcheck
+docker compose run --rm daily-intelligence reconcile-delivery MESSAGE_ID --status confirmed
+docker compose run --rm daily-intelligence reconcile-delivery MESSAGE_ID --status failed
+```
+
+`healthcheck` reports the number of ambiguous messages. `show-edition` shows the
+edition state and message states.
+
+## Message layout
+
+- Header: local date, edition ID, story counts, healthy/failed source counts and a
+  degraded notice when relevant.
+- One message per non-empty category, with a coloured embed and up to four
+  stories.
+- Each story: clickable headline, source, age, short feed excerpt, preprint
+  marker where applicable, and alternate-source links.
+- Limits: 2,000 characters per message, 10 embeds per message, 6,000 characters of
+  embed text per message. Long categories split into continuation messages.
+- `allowed_mentions` is always disabled; feed text is escaped, never interpreted
+  as Markdown or instructions.
+
+## Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| `publication is disabled` | `publication.enabled` and the webhook are both required |
+| `no production webhook` | `.env` is loaded by Compose; run `validate-config` |
+| test and production identical | create a separate test webhook |
+| message stays `ambiguous` | inspect the channel, then `reconcile-delivery` |
+| edition `missed` | it passed the 12:00 deadline; publish manually only if deliberate |
+| no category messages | the category had no stories above threshold; empty categories are omitted |

@@ -17,8 +17,8 @@ Updated at every milestone. `docs/IMPLEMENTATION_SPEC.md` is the contract.
 | 3 | classification, dedup, clustering, ranking, selection, explanations | done |
 | 4 | immutable editions, preview, Discord formatting, outbox, recovery | done |
 | 5 | scheduler, reconciliation, DST, retention, backup | done |
-| 6 | security review, acceptance matrix, Docker smoke, docs | not started |
-| 7 | final review and handoff | not started |
+| 6 | security review, acceptance matrix, Docker smoke, docs | done |
+| 7 | final review and handoff | in progress |
 
 Status vocabulary: `done`, `in progress`, `blocked`, `not started`. A phase is
 `done` only when its gate in the spec has actually been executed and the evidence
@@ -69,6 +69,7 @@ is recorded below.
 | D28 | Startup catch-up runs at most once per `startup_catchup_max_age_minutes`; the deadline sweep marks only `prepared` editions past the local recovery deadline as `missed` | makes restarts cheap and prevents a late scheduler from sending yesterday's digest | yes |
 | D29 | Backup and restore use SQLite's online backup API, not file copies | consistent WAL-safe snapshots; restore works across filesystems and refuses the live database path | yes |
 | D30 | Retention prunes raw articles, history, old runs and empty clusters, but keeps edition snapshots and delivery history unless explicitly configured otherwise | preserves what was actually sent while bounding the raw corpus | yes |
+| D31 | `DI__RANKING__...` overrides merge into `ranking.yaml`, while other list files stay file-only | restores the documented `defaults < YAML < environment` precedence for the one nested policy file that benefits from it without inventing an env syntax for lists | yes |
 
 ## Verification evidence
 
@@ -115,6 +116,17 @@ is recorded below.
 | 2026-11-27 | scheduler lifecycle | `pytest tests/integration/test_scheduler.py` | catch-up coalescing, heartbeat, armed/unarmed startup, missed deadlines, confirmed-delivery idempotency, wall-clock/elapsed job sets and lock contention covered |
 | 2026-11-27 | retention/backup/restore | `pytest tests/integration/test_maintenance.py tests/integration/test_maintenance_cli.py` | dry run, snapshot preservation, explicit edition retention, backup rotation, confirmation refusal, invalid-file rejection, live-path refusal and CLI round trip covered |
 | 2026-11-27 | phase 5 CLI smoke | `backup`, `cleanup --dry-run`, `restore` without `--confirm`, `run` with SIGTERM | backup verified schema 1; dry run reported zero prunes on a fresh DB; restore refused with exit 3; scheduler started, registered jobs, skipped catch-up on fresh data and shut down cleanly |
+| 2026-11-27 | phase 6 lint/format/types | `ruff check`, `ruff format --check`, `mypy src` | all checks passed; 71 files formatted; 38 source files typed |
+| 2026-11-27 | phase 6 tests | `pytest` | 322 passed in 16.18 s |
+| 2026-11-27 | coverage | `pytest --cov --cov-report=term` | 87% total; core processing 96–99%, repository 93%, delivery 90% |
+| 2026-11-27 | ranking env precedence | `pytest tests/unit/test_configuration.py` | `DI__RANKING__THRESHOLDS__MIN_SCORE` and `DI__RANKING__HISTORY__SUPPRESSION_DAYS` override YAML |
+| 2026-11-27 | Compose validation | `docker compose config --quiet` | exit 0 |
+| 2026-11-27 | runtime image | `docker build --target runtime -t daily-intelligence:0.1.0 .` | built; `User=10001:10001`, `ExposedPorts=null` |
+| 2026-11-27 | hardened unarmed start | read-only rootfs, tmpfs `/tmp`, cap drop, no-new-privileges, config read-only | `validate-config` exit 0, 41 sources, 8 categories, publication disabled |
+| 2026-11-27 | runtime scheduler smoke | seeded volume, `run`, then SIGTERM | jobs registered, fresh-data catch-up skipped, clean shutdown, no collection run added |
+| 2026-11-27 | runtime healthcheck | `healthcheck --json` | `status: ok`, schema 1, heartbeat 10 s, zero ambiguous messages |
+| 2026-11-27 | documentation set | `docs/ARCHITECTURE.md`, `INSTALLATION.md`, `CONFIGURATION.md`, `DISCORD_SETUP.md`, `SECURITY.md`, `TROUBLESHOOTING.md`, `BACKUP_RESTORE.md`, `ACCEPTANCE.md`, `TEST_REPORT.md` | written and cross-linked from README |
+
 | 2026-11-25 | dev image | `docker build --target dev -t daily-intelligence-dev .` | built |
 | 2026-11-25 | runtime image | `docker build --target runtime -t daily-intelligence:0.1.0 .` | built |
 | 2026-11-25 | non-root | `docker run --rm --entrypoint id daily-intelligence:0.1.0 -u` | `10001` |

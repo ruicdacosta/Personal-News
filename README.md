@@ -41,6 +41,7 @@ docs/                     specification, architecture, operations
 | --- | --- |
 | `docs/IMPLEMENTATION_SPEC.md` | the contract this code is built against |
 | `docs/IMPLEMENTATION_STATUS.md` | progress, decisions, verification evidence |
+| `docs/ACCEPTANCE.md` | requirement-by-requirement acceptance matrix |
 | `docs/ARCHITECTURE.md` | components, schema, state machines, scheduling |
 | `docs/INSTALLATION.md` | Docker deployment on a Linux home server |
 | `docs/CONFIGURATION.md` | every setting, default and precedence rule |
@@ -64,7 +65,7 @@ is complete:
 cp .env.example .env          # add webhook URLs privately
 docker compose config --quiet
 docker compose build
-docker compose run --rm daily-intelligence python -m daily_intelligence validate-config
+docker compose run --rm daily-intelligence validate-config
 docker compose up -d
 docker compose logs -f daily-intelligence
 ```

@@ -1,0 +1,122 @@
+# Test and verification report
+
+Recorded at the end of phase 6 on 2026-11-27. Everything here was executed in
+Docker against the working tree; no test used the internet, a real Discord
+webhook or the production database.
+
+## Environment
+
+| Item | Value |
+| --- | --- |
+| Host | Linux, no Python 3.12 toolchain |
+| Build/test image | `python:3.12-slim`, target `dev` |
+| Python | 3.12.16 |
+| Docker | 29.7.2 |
+| Compose | v5.5.0 |
+| Test clock | frozen at `2026-11-25T07:00:00Z` where relevant |
+| Test webhook | fake `discord.com` URL via `httpx.MockTransport` |
+
+## Gate results
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Lint | `ruff check src tests` | all checks passed, 71 files |
+| Format | `ruff format --check src tests` | 71 files already formatted |
+| Types | `mypy src` | success, 38 source files |
+| Tests | `pytest` | 322 passed in 16.18 s |
+| Coverage | `pytest --cov --cov-report=term` | 87% total, 322 passed |
+| Compose | `docker compose config --quiet` | exit 0 |
+| Runtime image | `docker build --target runtime -t daily-intelligence:0.1.0 .` | built |
+| Image identity | `docker image inspect ...` | `User=10001:10001`, `ExposedPorts=null` |
+| Non-root | `docker run --entrypoint id ... -u` | `10001` |
+
+## Coverage by area
+
+| Area | Coverage |
+| --- | --- |
+| processing (classification, similarity, scoring, selection, text, URLs) | 88–99% |
+| collectors (HTTP, feed, orchestration) | 87–92% |
+| database (connection, migrations, repository) | 87–93% |
+| editions, publishing, maintenance | 89–94% |
+| scheduler | 75% |
+| CLI | 64% |
+| **Total** | **87%** |
+
+The CLI is exercised end-to-end for the paths that matter (preview, publish
+refusal, backup, cleanup, restore, healthcheck) but its formatting branches are
+not all covered. Core ranking, persistence and delivery logic is above the 80%
+target.
+
+## Test groups
+
+| Group | What it proves |
+| --- | --- |
+| `tests/unit/test_configuration.py` | precedence, typed env overrides, ranking overrides, validation, secrets, redaction |
+| `tests/unit/test_feed_parser.py` | RSS 2.0, Atom, RDF, Unicode, dates, empty/malformed/DTD rejection |
+| `tests/unit/test_http_client.py` | retries, 429/5xx classes, `Retry-After`, deadline, SSRF pinning |
+| `tests/unit/test_classification.py` | priors, bilingual phrases, title/description weights, caps, negatives |
+| `tests/unit/test_clustering.py` | URL, exact title, fuzzy and TF-IDF escalation, window, determinism |
+| `tests/unit/test_scoring.py` | formula, half-life, component bounds, rejection reasons |
+| `tests/unit/test_selection.py` | caps, history, diversity fallback, tie-breaks |
+| `tests/unit/test_discord_payloads.py` | escaping, links, 2,000/10/6,000 limits, splitting, truncation, hashes |
+| `tests/unit/test_discord_client.py` | confirmed, 429, 5xx, 4xx, connect error, read timeout, redaction |
+| `tests/unit/test_schedule.py` | normal day, spring shift, autumn fold, instant dedupe, next slot |
+| `tests/integration/test_collection.py` | persistence, source health, run record, failure isolation |
+| `tests/integration/test_processing.py` | deterministic classification/scores/clusters, history suppression |
+| `tests/integration/test_editions.py` | freeze, idempotency, snapshots, history, preview isolation |
+| `tests/integration/test_publishing.py` | confirmed, partial, ambiguous, retry, crash recovery, reconciliation, tamper |
+| `tests/integration/test_scheduler.py` | catch-up, heartbeat, armed/unarmed startup, missed deadline, locks, job sets |
+| `tests/integration/test_maintenance.py` | retention, snapshot preservation, backup rotation, restore refusal/round trip |
+| `tests/integration/test_*_cli.py` | exit codes, JSON output, refusal paths, maintenance commands |
+
+## Docker smoke
+
+The runtime image was built and run with the production hardening flags:
+
+```bash
+docker run --rm --read-only --tmpfs /tmp:size=16m,mode=1777 \
+  --cap-drop ALL --security-opt no-new-privileges:true \
+  -v "$PWD/config:/app/config:ro" -v /tmp/di-runtime:/app/data \
+  daily-intelligence:0.1.0 validate-config --json
+```
+
+Result: exit 0, 41 enabled sources, 8 enabled categories, publication disabled,
+no webhook present.
+
+A seeded data volume was then used to start the scheduler:
+
+- `run` registered the nine collection slots plus `prepare`, `publish`,
+  `deadline`, `heartbeat` and `maintenance`;
+- startup skipped catch-up because the latest run was fresh;
+- `SIGTERM` produced a clean scheduler shutdown and `scheduler.stopped_at`;
+- `healthcheck --json` returned `status: ok`, schema 1, heartbeat 10 s,
+  zero ambiguous messages;
+- no collection run was added during the smoke, confirming no live fetch.
+
+The maintenance smoke on a throwaway database produced:
+
+- `backup --json`: verified snapshot, schema 1;
+- `cleanup --dry-run --json`: zero prunes on a fresh database;
+- `restore` without `--confirm`: refusal with exit code 3.
+
+## Not verified here
+
+| Item | Reason |
+| --- | --- |
+| Real Discord delivery | prohibited by the development rules; mock transport only |
+| Live feed fetch | prohibited in the test suite; inventory was verified manually on 2026-11-25 |
+| Deployment to the owner's server | explicitly out of scope |
+| Push to GitHub | blocked until the owner adds the write-enabled deploy key |
+| License | owner decision pending |
+| Long-running 24/7 soak | not performed in this session |
+
+## Reproduce
+
+```bash
+docker build --target dev -t daily-intelligence-dev .
+docker run --rm -v "$PWD:/app" daily-intelligence-dev ruff check src tests
+docker run --rm -v "$PWD:/app" daily-intelligence-dev ruff format --check src tests
+docker run --rm -v "$PWD:/app" daily-intelligence-dev mypy src
+docker run --rm -v "$PWD:/app" daily-intelligence-dev pytest
+docker run --rm -v "$PWD:/app" daily-intelligence-dev pytest --cov --cov-report=term
+```

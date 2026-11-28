@@ -518,6 +518,7 @@ def load_config(
 
     settings_data = _read_yaml(directory / "settings.yaml")
     overrides = env_overrides(env)
+    ranking_overrides = overrides.pop("ranking", None)
     if overrides:
         settings_data = _deep_merge(settings_data, overrides)
 
@@ -525,6 +526,10 @@ def load_config(
     categories_data = _read_yaml(directory / "categories.yaml")
     interests_data = _read_yaml(directory / "interests.yaml")
     ranking_data = _read_yaml(directory / "ranking.yaml")
+    if isinstance(ranking_overrides, Mapping):
+        ranking_data = _deep_merge(ranking_data, ranking_overrides)
+    elif ranking_overrides is not None:
+        raise ConfigurationError("DI__RANKING__ overrides must use nested keys")
 
     try:
         settings = Settings.model_validate(settings_data)
