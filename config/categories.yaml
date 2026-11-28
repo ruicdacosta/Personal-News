@@ -1,8 +1,8 @@
 # Categories, in display order.
 #
 # max_articles / min_score / max_per_source default to the publication and
-# ranking settings when null. Four per category is a ceiling, never a quota:
-# empty categories are omitted from the digest.
+# ranking settings when null. Caps are ceilings, never quotas, and are kept
+# even so a category fills whole two-tile rows; empty categories are omitted.
 #
 # Keywords are matched as whole phrases after accent folding, case-insensitively,
 # with title matches weighted above description matches. Feed associations are
@@ -15,7 +15,7 @@ categories:
     enabled: true
     color: "#3498DB"
     priority: 0.50
-    max_articles: null
+    max_articles: 2
     min_score: null
     max_age_hours: 48
     half_life_hours: 24
@@ -97,7 +97,7 @@ categories:
     enabled: true
     color: "#E74C3C"
     priority: 0.60
-    max_articles: null
+    max_articles: 4
     min_score: null
     max_age_hours: 48
     half_life_hours: 24
@@ -142,7 +142,7 @@ categories:
     enabled: true
     color: "#F1C40F"
     priority: 0.50
-    max_articles: null
+    max_articles: 2
     min_score: null
     max_age_hours: 72
     half_life_hours: 36
@@ -227,7 +227,7 @@ categories:
     enabled: true
     color: "#9B59B6"
     priority: 0.55
-    max_articles: null
+    max_articles: 2
     min_score: null
     max_age_hours: 168
     half_life_hours: 72
@@ -275,7 +275,7 @@ categories:
     enabled: true
     color: "#1ABC9C"
     priority: 0.55
-    max_articles: null
+    max_articles: 4
     min_score: null
     max_age_hours: 168
     half_life_hours: 72
@@ -356,7 +356,7 @@ categories:
     enabled: true
     color: "#2ECC71"
     priority: 0.50
-    max_articles: null
+    max_articles: 2
     min_score: null
     max_age_hours: 96
     half_life_hours: 48
@@ -407,7 +407,7 @@ categories:
     enabled: true
     color: "#E67E22"
     priority: 0.45
-    max_articles: null
+    max_articles: 2
     min_score: null
     max_age_hours: 168
     half_life_hours: 72
@@ -453,7 +453,7 @@ categories:
     enabled: true
     color: "#34495E"
     priority: 0.45
-    max_articles: null
+    max_articles: 2
     min_score: null
     max_age_hours: 120
     half_life_hours: 60
@@ -503,7 +503,7 @@ categories:
     enabled: true
     color: "#E91E63"
     priority: 0.40
-    max_articles: 4
+    max_articles: 2
     min_score: null
     max_age_hours: 336
     half_life_hours: 168

@@ -23,7 +23,7 @@ verified, not what was merely implemented. Dates are the verification dates.
 | A16 | Dedup: GUID, URL, exact title, fuzzy, TF-IDF | clustering/similarity tests cover every escalation and bounded window | met |
 | A17 | Deterministic representative and cluster ids | clustering tests assert repeatable output and representative choice | met |
 | A18 | Scoring formula and stored explanations | scoring tests assert components, weights, half-life and rejection reasons | met |
-| A19 | Greedy selection with caps, history and diversity fallback | selection tests cover category/source/edition caps, history and recorded fallback | met |
+| A19 | Greedy selection with caps, history and diversity fallback | selection tests cover category/source/edition caps, history and recorded fallback; configuration tests lock the shipped even caps and score floor | met |
 | A20 | One appearance per story and category per edition | edition tests assert unique story/category snapshots | met |
 | A21 | Immutable edition frozen before send | edition tests assert idempotent prepare and immutable snapshots | met |
 | A22 | Outbox payload hash verified before delivery | publishing tests cover tampering detection | met |

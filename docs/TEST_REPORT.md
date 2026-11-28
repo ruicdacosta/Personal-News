@@ -100,11 +100,25 @@ and that blank fields never appear as stories. A throwaway-DB preview of 2026-11
 rendered one message with the two-column layout and both video thumbnails within all
 Discord limits; no webhook was used for the change.
 
+## Phase 12 update (2026-11-28)
+
+Per-category caps were made even (International 2, Portugal 4, Politics 2, AI 2,
+Robotics 4, Energy 2, Scientific 2, Space 2, Video Picks 2) and the global
+`min_score` dropped from 55 to 40 so the caps are reachable. A throwaway-DB
+selection diagnostic produced 22 stories with every category count even. New
+configuration coverage asserts the shipped caps and threshold, so an accidental
+odd cap cannot reintroduce half-empty rows. A full gate re-ran green in the dev
+image: `ruff check`, `ruff format --check`, `mypy src` and `pytest -q` (341 tests).
+A throwaway-DB preview of 2026-11-28 produced one message with 20 grid tiles and
+the unchanged two-video strip; every category occupies whole two-tile rows, and
+the payload stays within Discord's field, embed and text limits. No webhook was
+used for the change.
+
 ## Test groups
 
 | Group | What it proves |
 | --- | --- |
-| `tests/unit/test_configuration.py` | precedence, typed env overrides, ranking overrides, validation, secrets, redaction |
+| `tests/unit/test_configuration.py` | precedence, typed env overrides, ranking overrides, validation, shipped even caps and score floor, secrets, redaction |
 | `tests/unit/test_feed_parser.py` | RSS 2.0, Atom, RDF, Unicode, dates, empty/malformed/DTD rejection |
 | `tests/unit/test_http_client.py` | retries, 429/5xx classes, `Retry-After`, deadline, SSRF pinning |
 | `tests/unit/test_classification.py` | priors, bilingual phrases, title/description weights, caps, negatives |

@@ -31,6 +31,28 @@ def test_every_category_has_at_least_one_source(config_dir: Path) -> None:
         assert config.sources_for_category(category.id), category.id
 
 
+def test_shipped_category_caps_are_even(config_dir: Path) -> None:
+    """Even caps keep every theme on whole two-tile rows in the digest."""
+    config = load_config(config_dir, environ={})
+    expected = {
+        "international": 2,
+        "portugal": 4,
+        "politics": 2,
+        "ai": 2,
+        "robotics": 4,
+        "energy": 2,
+        "scientific": 2,
+        "space": 2,
+        "video_picks": 2,
+    }
+    caps = {category.id: category.max_articles for category in config.enabled_categories()}
+    assert caps == expected
+    assert all(cap % 2 == 0 for cap in caps.values())
+    assert config.settings.publication.max_articles_per_category % 2 == 0
+    # The lower floor keeps enough eligible stories to fill the even caps.
+    assert config.ranking.thresholds.min_score == 40
+
+
 def test_config_version_changes_with_content(config_dir: Path, mutate_config: object) -> None:
     before = load_config(config_dir, environ={}).version
     mutate = mutate_config  # type: ignore[assignment]

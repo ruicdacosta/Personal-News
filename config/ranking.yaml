@@ -10,7 +10,9 @@ weights:
 
 thresholds:
   # A story must reach this score in at least one category to be eligible.
-  min_score: 55
+  # 40 leaves enough eligible stories to fill the even per-category caps;
+  # the best-scoring stories are still selected first within each category.
+  min_score: 40
   # Off-topic articles cannot pass on freshness or source preference alone.
   min_relevance: 0.25
   # More negative keyword hits than this rejects the article for the category.

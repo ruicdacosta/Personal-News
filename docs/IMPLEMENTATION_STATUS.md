@@ -85,6 +85,7 @@ is recorded below.
 | D44 | `nature` replaced by `science_org_news` | Nature serves an HTML challenge/CSP document to the container, which the safe XML parser rejects | yes |
 | D45 | Preferred digest layout is an inline field grid with a separate video thumbnail strip (column count later superseded by D46) | the owner asked for one story per tile; inline fields cannot carry images, so the two YouTube stories keep their thumbnails in a short strip and are not duplicated as tiles; per-category embeds remain the final fallback | yes |
 | D46 | Two story tiles per desktop row; invisible blank inline fields fill Discord's third slot and pad a short category so every new theme starts on a fresh row | the owner preferred two tiles per row and asked that a new category not share a line with the previous one; blank fields use the available inline slots instead of adding messages or embeds | yes |
+| D47 | Even shipped per-category caps (International 2, Portugal 4, Politics 2, AI 2, Robotics 4, Energy 2, Scientific 2, Space 2, Video Picks 2) and a global `min_score` of 40 | the owner asked for even story counts so no category leaves a half-empty row; at 55 several categories had only one eligible story, so the floor was lowered while keeping caps as ceilings and deterministic score-first selection | yes |
 
 ## Verification evidence
 
@@ -154,6 +155,9 @@ is recorded below.
 | 2026-11-28 | grid layout preview | `preview --date 2026-11-28 --json` on throwaway DB | one message, inline grid tiles, two video thumbnails, source-health note, all Discord limits respected |
 | 2026-11-28 | two-column gate | `ruff check`, `ruff format --check`, `mypy src`, `pytest -q` | all checks passed; 71 files formatted; 38 source files typed; 340 tests collected and passing |
 | 2026-11-28 | two-column preview | `preview --date 2026-11-28 --json` on throwaway DB | one message, two tiles per row with blank third slots, each category starting on a fresh row, two video thumbnails, all Discord limits respected |
+| 2026-11-28 | even-cap diagnostic | `ProcessingService.run()` on a throwaway DB with 2026-11-28 history reset | 22 selected, all counts even: robotics 4, video_picks 2, space 2, portugal 4, politics 2, international 2, scientific 2, energy 2, ai 2 |
+| 2026-11-28 | even-cap gate | `ruff check`, `ruff format --check`, `mypy src`, `pytest -q` | all checks passed; 71 files formatted; 38 source files typed; 341 tests collected and passing |
+| 2026-11-28 | even-cap preview | `preview --date 2026-11-28 --json` on throwaway DB | one message, 22 stories (20 grid tiles + 2 videos), every category on whole two-tile rows, 30 fields in `[24, 6]` embeds, 5,779/6,000 embed text, two video thumbnails, no duplicate tiles, all Discord limits respected |
 
 | 2026-11-25 | dev image | `docker build --target dev -t daily-intelligence-dev .` | built |
 | 2026-11-25 | runtime image | `docker build --target runtime -t daily-intelligence:0.1.0 .` | built |

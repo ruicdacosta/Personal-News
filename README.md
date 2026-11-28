@@ -34,8 +34,9 @@ and the stories as inline tiles in a two-column grid (one story per tile; two pe
 row on desktop). Invisible blank fields fill Discord's third inline slot and pad
 the end of a short category, so each new theme starts on its own line instead of
 sharing one with the previous theme. Each tile shows a category tag, a clickable
-headline, a compact summary, the source, age and an absolute timestamp. The two
-YouTube stories use a small thumbnail strip after the grid so their `hqdefault`
+headline, a compact summary, the source, age and an absolute timestamp. Shipped
+per-category caps are even (two or four stories), so each theme fills whole rows.
+The two YouTube stories use a small thumbnail strip after the grid so their `hqdefault`
 images survive; they are never duplicated as tiles. Very large editions shorten metadata first,
 then fall back to one coloured embed per category with continuation lines
 overflowing into the message content — every non-empty category still gets its own

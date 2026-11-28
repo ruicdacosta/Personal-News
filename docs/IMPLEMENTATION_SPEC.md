@@ -142,7 +142,7 @@ F     = 2 ** (-age_hours / half_life_hours)
 ```
 
 `R` relevance, `F` freshness, `Q` editorial source preference (never truth or
-reliability), `P` personal interest, `D` novelty. Default minimum score 55;
+reliability), `P` personal interest, `D` novelty. Default minimum score 40;
 half-life 24 h for general news, 72 h for research. Component contributions and
 rejection reasons are stored and inspectable via `explain-score`.
 
@@ -150,7 +150,9 @@ rejection reasons are stored and inspectable via `explain-score`.
 duplicate history (7-day window) and exclusions, then picks greedily by score with
 deterministic tie-breakers, at most 2 stories per source per category (configurable,
 with recorded fallback reason), at most 4 per category and 32 per edition.
-Empty categories are omitted. Quotas are never filled with sub-threshold items.
+Shipped per-category caps are even (2 or 4) so every theme fills whole two-tile
+rows in the digest; they are ceilings, never quotas. Empty categories are omitted.
+Quotas are never filled with sub-threshold items.
 
 ## 8. Language policy
 

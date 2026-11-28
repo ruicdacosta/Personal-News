@@ -134,6 +134,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Per-category story caps are now even: International 2, Portugal 4, Politics 2,
+  AI 2, Robotics 4, Energy 2, Scientific 2, Space 2 and Video Picks 2. Every
+  category therefore fills whole two-tile rows without a half-empty line. The
+  global eligibility floor drops from 55 to 40 so those ceilings are reachable;
+  caps remain ceilings and the best-scoring stories are still chosen first.
 - The preferred digest layout is now a two-column inline field grid (two stories
   per row on desktop) instead of one embed "square" per story. Invisible blank
   fields fill Discord's third inline slot and pad a short category so the next

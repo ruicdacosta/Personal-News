@@ -73,7 +73,7 @@ Secrets are never logged, never stored in SQLite and never included in
 | `enabled` | `false` | scheduled prepare/publish require `true` **and** a webhook |
 | `destination` | `discord` | only Discord in 0.1.0 |
 | `destination_alias` | `primary` | part of edition uniqueness; changing it starts a new history |
-| `max_articles_per_category` | `4` | ceiling, never a quota |
+| `max_articles_per_category` | `4` | ceiling, never a quota; kept even to fill two-tile rows |
 | `max_daily_articles` | `32` | ceiling |
 | `include_images` | `false` | images are not fetched in the MVP |
 
@@ -168,7 +168,9 @@ half-life, source prior, description, positive keywords and negative keywords.
 `max_articles`, `min_score` and `max_per_source` fall back to global defaults when
 `null`. A category cannot set `max_articles` above
 `publication.max_articles_per_category`. Every enabled category must have at least
-one enabled source.
+one enabled source. Shipped caps are even so a theme fills whole two-tile rows:
+International 2, Portugal 4, Politics 2, AI 2, Robotics 4, Energy 2, Scientific 2,
+Space 2 and Video Picks 2. Caps are ceilings, not quotas.
 
 ## `interests.yaml`
 
@@ -179,8 +181,9 @@ alone cannot make an off-topic article eligible.
 ## `ranking.yaml`
 
 `weights` (relevance, freshness, source quality, interest, novelty) are normalised
-to sum to 1. `thresholds` set the minimum total score and relevance, plus the
-negative-match limit. `dedupe` controls fuzzy/TF-IDF thresholds, the comparison
+to sum to 1. `thresholds` set the minimum total score (shipped `min_score: 40`, low
+enough to reach the even category caps) and relevance, plus the negative-match limit.
+`dedupe` controls fuzzy/TF-IDF thresholds, the comparison
 window, candidate cap and vector weights. `history.suppression_days` controls the
 repeat window. `selection` controls per-source diversity and tie-breaking.
 

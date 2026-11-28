@@ -31,9 +31,10 @@ One message carries the whole edition. The header (`# News — <local date>`) li
 in the message content. The preferred layout is an inline field grid: one story per
 tile, two tiles per row on desktop. Invisible blank fields fill Discord's third
 inline slot and pad the end of a short category, so each new theme begins on a
-fresh row instead of sharing one with the previous theme. Each tile carries a short
-category tag, clickable headline, compact (thirty-word) description with source and
-age, and an absolute timestamp. YouTube stories use a small strip of thumbnail
+fresh row instead of sharing one with the previous theme. Shipped per-category caps
+are even (two or four stories), so every theme fills whole rows without a gap. Each
+tile carries a short category tag, clickable headline, compact (thirty-word)
+description with source and age, and an absolute timestamp. YouTube stories use a small strip of thumbnail
 cards instead of tiles and are never duplicated. When the edition does not fit the 25-field or
 6,000-character embed-text budget, the builder first tries shorter styles and then
 falls back to one embed per non-empty category (a category may split into
