@@ -1,4 +1,4 @@
-"""Discord payload construction: one message, card layout, compact lines, limits."""
+"""Discord payload construction: one message, grid tiles, compact lines, limits."""
 
 from __future__ import annotations
 
@@ -6,14 +6,18 @@ import json
 from datetime import UTC, datetime, timedelta
 
 from daily_intelligence.publishers.discord import (
+    _STORY_STYLES,
+    GRID_COLUMNS,
     MAX_CONTENT_CHARS,
-    MAX_DESCRIPTION_CHARS,
     MAX_EMBED_TEXT_CHARS,
-    MAX_EMBEDS_PER_MESSAGE,
+    MAX_FIELD_NAME_CHARS,
+    MAX_FIELD_VALUE_CHARS,
     MAX_STORY_TITLE_CHARS,
     DigestCategory,
     DigestEdition,
     DigestStory,
+    _embed_text_length,
+    _try_category_build,
     build_digest_messages,
     compact_description,
     escape_markdown,
@@ -74,7 +78,7 @@ def _messages(
 
 
 def _embed_text(embed: dict[str, object]) -> int:
-    return len(str(embed.get("title", ""))) + len(str(embed.get("description", "")))
+    return _embed_text_length(embed)  # type: ignore[arg-type]
 
 
 def test_compact_description_keeps_first_thirty_words() -> None:
@@ -103,7 +107,7 @@ def test_markdown_link_rejects_unsafe_urls() -> None:
     )
 
 
-def test_edition_is_exactly_one_message_with_story_cards() -> None:
+def test_edition_is_exactly_one_message_with_grid_tiles() -> None:
     messages = _messages((_category(2),))
     assert len(messages) == 1
     message = messages[0]
@@ -116,19 +120,34 @@ def test_edition_is_exactly_one_message_with_story_cards() -> None:
     assert len(content) <= MAX_CONTENT_CHARS
 
     embeds = message.payload["embeds"]
-    assert len(embeds) == 2
-    assert embeds[0]["title"] == "Story number 0"
-    assert embeds[1]["title"] == "Story number 1"
+    assert len(embeds) == 1
     assert embeds[0]["color"] == 0x3498DB
-    assert embeds[0]["url"] == "https://example.com/story-0"
-    assert embeds[0]["description"] == "A short description of the story. · Example Source · 1 h"
-    assert embeds[1]["description"] == "A short description of the story. · Example Source · 2 h"
+    fields = embeds[0]["fields"]
+    assert len(fields) == 2
+    assert all(field["inline"] is True for field in fields)
+    assert fields[0]["name"] == "INTL · [Story number 0](https://example.com/story-0)"
+    assert fields[1]["name"] == "INTL · [Story number 1](https://example.com/story-1)"
+    assert fields[0]["value"] == (
+        "A short description of the story. · Example Source · 1 h · 2026-11-25T06:00:00Z"
+    )
+    assert fields[1]["value"] == (
+        "A short description of the story. · Example Source · 2 h · 2026-11-25T05:00:00Z"
+    )
     assert embeds[-1]["footer"] == {"text": "DI · 40 healthy · 1 failed"}
-    assert embeds[0]["timestamp"] == "2026-11-25T06:00:00Z"
-    assert embeds[1]["timestamp"] == "2026-11-25T05:00:00Z"
 
     assert message.payload["allowed_mentions"] == {"parse": []}
     assert message.payload_hash == payload_hash(message.payload)
+
+
+def test_grid_tiles_render_as_three_inline_columns() -> None:
+    messages = _messages((_category(6),))
+    fields = messages[0].payload["embeds"][0]["fields"]
+    assert GRID_COLUMNS == 3
+    assert len(fields) == 6
+    assert all(field["inline"] is True for field in fields)
+    assert [field["name"] for field in fields] == [
+        f"INTL · [Story number {index}](https://example.com/story-{index})" for index in range(6)
+    ]
 
 
 def test_single_message_keeps_categories_in_order() -> None:
@@ -139,9 +158,10 @@ def test_single_message_keeps_categories_in_order() -> None:
     messages = _messages(categories)
     assert len(messages) == 1
     embeds = messages[0].payload["embeds"]
-    assert len(embeds) == 2
+    assert len(embeds) == 1
     assert embeds[0]["color"] == 0x3498DB
-    assert embeds[1]["color"] == 0x2ECC71
+    names = [str(field["name"]) for field in embeds[0]["fields"]]
+    assert [name.split(" · ")[0] for name in names] == ["INTL", "ENERGY"]
 
 
 def test_empty_edition_has_one_message_with_source_note() -> None:
@@ -156,20 +176,32 @@ def test_empty_edition_has_one_message_with_source_note() -> None:
 
 def test_unsafe_story_url_is_plain_text() -> None:
     messages = _messages((_category(0, stories=(_story(0, url="javascript:alert(1)"),)),))
-    card = messages[0].payload["embeds"][0]
-    assert card["title"] == "Story number 0"
-    assert "url" not in card
+    field = messages[0].payload["embeds"][0]["fields"][0]
+    assert field["name"] == "INTL · Story number 0"
     assert "javascript" not in json.dumps(messages[0].payload)
 
 
 def test_long_title_is_truncated() -> None:
     messages = _messages((_category(0, stories=(_story(0, title="t" * 400),)),))
-    card = messages[0].payload["embeds"][0]
-    assert card["title"] == "t" * (MAX_STORY_TITLE_CHARS - 1) + "…"
-    assert len(card["title"]) <= MAX_STORY_TITLE_CHARS
+    field = messages[0].payload["embeds"][0]["fields"][0]
+    assert "INTL · [" in field["name"]
+    assert "t" * (MAX_STORY_TITLE_CHARS - 1) + "…" in field["name"]
+    assert len(field["name"]) <= MAX_FIELD_NAME_CHARS
 
 
-def test_alternate_links_are_kept_in_the_card() -> None:
+def test_grid_fields_respect_length_limits() -> None:
+    story = _story(
+        0,
+        title="title " * 80,
+        description="word " * 400,
+        source_name="S" * 100,
+    )
+    field = _messages((_category(0, stories=(story,)),))[0].payload["embeds"][0]["fields"][0]
+    assert len(field["name"]) <= MAX_FIELD_NAME_CHARS
+    assert len(field["value"]) <= MAX_FIELD_VALUE_CHARS
+
+
+def test_alternate_links_are_kept_in_the_tile() -> None:
     story = _story(
         0,
         alternate_urls=(
@@ -181,15 +213,15 @@ def test_alternate_links_are_kept_in_the_card() -> None:
     messages = _messages((_category(0, stories=(story,)),))
     assert (
         "also [other.example](https://other.example/report)"
-        in messages[0].payload["embeds"][0]["description"]
+        in messages[0].payload["embeds"][0]["fields"][0]["value"]
     )
 
 
-def test_preprint_marker_is_kept_in_the_card() -> None:
+def test_preprint_marker_is_kept_in_the_tile() -> None:
     story = _story(0, description="Plain description", language="pt", is_preprint=True)
     messages = _messages((_category(0, stories=(story,)),))
-    card = messages[0].payload["embeds"][0]
-    assert card["description"] == "preprint. Plain description · Example Source · 1 h"
+    field = messages[0].payload["embeds"][0]["fields"][0]
+    assert field["value"].startswith("preprint. Plain description · Example Source · 1 h")
 
 
 def test_youtube_thumbnail_is_added_to_video_cards() -> None:
@@ -211,11 +243,37 @@ def test_youtube_thumbnail_is_added_to_video_cards() -> None:
         )
     )
     cards = messages[0].payload["embeds"]
+    assert len(cards) == 2
     assert cards[0]["thumbnail"] == {"url": "https://i.ytimg.com/vi/abc123xyz/hqdefault.jpg"}
     assert cards[1]["thumbnail"] == {"url": "https://i.ytimg.com/vi/Q8Jt5SNZFWQ/hqdefault.jpg"}
+    assert all("fields" not in card for card in cards)
 
 
-def test_large_edition_falls_back_to_category_embeds() -> None:
+def test_video_stories_are_not_duplicated_as_grid_tiles() -> None:
+    video_category = _category(
+        0,
+        id="video_picks",
+        name="Video Picks",
+        order=1,
+        stories=(
+            _story(0, title="Video number 0", url="https://www.youtube.com/watch?v=abc123xyz"),
+            _story(1, title="Video number 1", url="https://youtu.be/Q8Jt5SNZFWQ"),
+        ),
+    )
+    messages = _messages((_category(1), video_category))
+    embeds = messages[0].payload["embeds"]
+
+    assert "fields" in embeds[0]
+    assert len(embeds[0]["fields"]) == 1
+    assert len(embeds) == 3
+    assert all("thumbnail" in embed for embed in embeds[1:])
+    rendered = json.dumps(messages[0].payload)
+    assert rendered.count("Story number 0") == 1
+    assert rendered.count("Video number 0") == 1
+    assert rendered.count("Video number 1") == 1
+
+
+def test_large_edition_uses_multiple_grid_embeds() -> None:
     categories = tuple(
         _category(
             4,
@@ -242,19 +300,40 @@ def test_large_edition_falls_back_to_category_embeds() -> None:
     message = messages[0]
     assert len(message.payload["content"]) <= MAX_CONTENT_CHARS
     embeds = message.payload.get("embeds", [])
-    assert len(embeds) <= MAX_EMBEDS_PER_MESSAGE
+    assert len(embeds) == 2
     assert sum(_embed_text(embed) for embed in embeds) <= MAX_EMBED_TEXT_CHARS
-    for embed in embeds:
-        assert len(str(embed.get("description", ""))) <= MAX_DESCRIPTION_CHARS
 
-    rendered = message.payload["content"] + "\n".join(
-        str(embed.get("description", "")) for embed in embeds
+    fields = [field for embed in embeds for field in embed["fields"]]
+    assert len(fields) == 32
+    assert [len(embed["fields"]) for embed in embeds] == [25, 7]
+    assert all(field["inline"] is True for field in fields)
+    assert len(fields[0]["name"]) <= MAX_FIELD_NAME_CHARS
+    assert len(fields[0]["value"]) <= MAX_FIELD_VALUE_CHARS
+    assert "Story 0-0" in fields[0]["name"]
+    assert "Story 7-3" in fields[-1]["name"]
+
+
+def test_category_fallback_keeps_every_category() -> None:
+    categories = tuple(
+        _category(
+            2,
+            id=f"category-{index}",
+            name=f"Category {index}",
+            order=index,
+        )
+        for index in range(8)
     )
-    assert rendered.count("•") == 32
-    # Every category keeps its own section; none is reduced to plain text while
-    # other categories get embeds.
-    embed_titles = {str(embed.get("title")) for embed in embeds}
+    built = _try_category_build(
+        EDITION,
+        categories,
+        style=_STORY_STYLES[0],
+        footer_prefix="DI",
+        now=NOW,
+    )
+    assert built is not None
+    embed_titles = {str(embed.get("title")) for embed in built.embeds}
     assert {f"Category {index}" for index in range(8)} <= embed_titles
+    assert sum(_embed_text(embed) for embed in built.embeds) <= MAX_EMBED_TEXT_CHARS
 
 
 def test_payload_hash_is_stable_and_sensitive() -> None:

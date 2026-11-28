@@ -73,6 +73,20 @@ disabled sources from new edition candidates. The final throwaway-DB preview of
 2026-11-25 rendered one message, 19-char header, one embed per non-empty category,
 meaningful age labels and no articles from removed feeds.
 
+## Phase 10 update (2026-11-28)
+
+The Discord digest was rewritten as a three-column inline field grid: one story per
+tile, three per row on desktop, with a separate thumbnail strip for the two YouTube
+stories (never duplicated as tiles). A full gate re-ran green in the dev image:
+`ruff check`, `ruff format --check`, `mypy src` and `pytest -q`. New offline coverage
+asserts inline-field tiles and column count, 25-fields-per-embed chunking, field name
+and value caps, the video thumbnail strip with no duplicate stories, clickable and
+escaped headlines, absolute timestamps, and that the per-category fallback still
+gives every non-empty category its own embed. The backdated-age integration test now
+checks field values as well as embed descriptions. A throwaway-DB preview of
+2026-11-28 rendered one message with grid tiles, both video thumbnails and the
+source-health note within all Discord limits; no webhook was used.
+
 ## Test groups
 
 | Group | What it proves |
@@ -84,7 +98,7 @@ meaningful age labels and no articles from removed feeds.
 | `tests/unit/test_clustering.py` | URL, exact title, fuzzy and TF-IDF escalation, window, determinism |
 | `tests/unit/test_scoring.py` | formula, half-life, component bounds, rejection reasons |
 | `tests/unit/test_selection.py` | caps, history, diversity fallback, tie-breaks |
-| `tests/unit/test_discord_payloads.py` | escaping, links, 2,000/10/6,000 limits, one-message layout, compact descriptions, truncation, hashes |
+| `tests/unit/test_discord_payloads.py` | escaping, links, 2,000/10/25/6,000 limits, one-message grid layout, three-column inline tiles, video thumbnail strip, compact descriptions, truncation, hashes |
 | `tests/unit/test_discord_client.py` | confirmed, 429, 5xx, 4xx, connect error, read timeout, redaction |
 | `tests/unit/test_schedule.py` | normal day, spring shift, autumn fold, instant dedupe, next slot |
 | `tests/integration/test_collection.py` | persistence, source health, run record, failure isolation |

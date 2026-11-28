@@ -5,23 +5,26 @@ same JSON, which is why the outbox can store an immutable hash. Transport is
 separate and injectable, so tests never touch the network.
 
 One edition is one Discord message. The header lives in the message content and
-each non-empty category becomes an embed, so a single notification still keeps
-the category colours and structure. Story lines carry a compact description
-(thirty words by default), the source and, when space allows, alternate reports.
-If the edition is too large for Discord's hard limits, the builder progressively
-shortens descriptions and metadata instead of splitting the notification into
-several messages. Every non-empty category keeps its own embed section in the
-fallback layout, so no category is reduced to plain text while others get a card.
+stories are rendered as inline embed fields: three fields per row on desktop,
+one story per tile. Each tile carries a short category tag, clickable headline,
+compact description (thirty words by default), source, age and timestamp.
+YouTube stories are kept in a separate strip of small cards so their thumbnails
+survive; they are not duplicated as grid tiles. If the edition is too large for
+Discord's hard limits, the builder progressively shortens descriptions and
+metadata instead of splitting the notification into several messages. Every
+non-empty category keeps its own embed section in the final fallback layout.
 
 Discord limits enforced here (per message): 2,000 characters of content, 10
-embeds and 6,000 characters of embed text. Every payload sets
-``allowed_mentions: {"parse": []}`` so feed text can never ping a user or role.
+embeds, 25 fields per embed and 6,000 characters of embed text. Every payload
+sets ``allowed_mentions: {"parse": []}`` so feed text can never ping a user or
+role.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal
@@ -40,10 +43,25 @@ MAX_DESCRIPTION_CHARS = 4096
 MAX_FIELD_NAME_CHARS = 256
 MAX_FIELD_VALUE_CHARS = 1024
 MAX_FOOTER_CHARS = 2048
+MAX_FIELDS_PER_EMBED = 25
+GRID_COLUMNS = 3
+MAX_GRID_TAG_CHARS = 12
 MAX_ALTERNATE_LINKS = 3
 MAX_STORY_TITLE_CHARS = 140
 MAX_STORY_SOURCE_CHARS = 32
 MAX_STORY_DESCRIPTION_WORDS = 30
+
+_CATEGORY_TAGS = {
+    "international": "INTL",
+    "portugal": "PT",
+    "politics": "POL",
+    "ai": "AI",
+    "robotics": "ROBOT",
+    "energy": "ENERGY",
+    "scientific": "SCI",
+    "space": "SPACE",
+    "video_picks": "VIDEO",
+}
 
 DeliveryOutcome = Literal["confirmed", "retryable", "ambiguous", "failed"]
 MessageKind = Literal["digest", "header", "category"]
@@ -341,6 +359,107 @@ def _story_card(
     return card
 
 
+def _category_tag(category: DigestCategory) -> str:
+    """Short, stable tag used to label a grid tile."""
+    tag = _CATEGORY_TAGS.get(category.id) or category.id.replace("_", " ").upper()
+    return truncate(tag, MAX_GRID_TAG_CHARS)
+
+
+def _grid_field_name(category: DigestCategory, story: DigestStory, style: _StoryStyle) -> str:
+    """One tile label: category tag plus a clickable, escaped headline."""
+    title = truncate(collapse_whitespace(story.title), style.title_chars)
+    prefix = f"{escape_markdown(_category_tag(category))} · "
+    if is_safe_link(story.url):
+        linked = markdown_link(story.url, title)
+        if len(prefix) + len(linked) <= MAX_FIELD_NAME_CHARS:
+            return prefix + linked
+    return truncate(prefix + escape_markdown(title), MAX_FIELD_NAME_CHARS)
+
+
+def _grid_field_value(story: DigestStory, style: _StoryStyle, now: datetime) -> str:
+    """One tile body: description, source, age and absolute timestamp."""
+    value = _story_card_description(story, style, now)
+    parts = tuple(part for part in (value, format_utc(story.published_at)) if part)
+    return truncate(" · ".join(parts), MAX_FIELD_VALUE_CHARS)
+
+
+def _grid_embed(fields: list[dict[str, Any]], color: str) -> dict[str, Any]:
+    """An embed whose inline fields render as a three-column grid on desktop."""
+    return {"color": _color_value(color), "fields": fields}
+
+
+def _chunk_fields(fields: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
+    """Split fields at Discord's 25-fields-per-embed limit."""
+    return [
+        fields[index : index + MAX_FIELDS_PER_EMBED]
+        for index in range(0, len(fields), MAX_FIELDS_PER_EMBED)
+    ]
+
+
+def _video_pairs(
+    categories: Iterable[DigestCategory],
+) -> tuple[tuple[DigestCategory, DigestStory], ...]:
+    """Stories that need a thumbnail card instead of a grid tile."""
+    pairs: list[tuple[DigestCategory, DigestStory]] = []
+    for category in categories:
+        for story in sorted(
+            category.stories, key=lambda item: (-item.published_at.timestamp(), item.title)
+        ):
+            if _youtube_thumbnail(story.url):
+                pairs.append((category, story))
+    return tuple(pairs)
+
+
+def _try_grid_build(
+    edition: DigestEdition,
+    categories: tuple[DigestCategory, ...],
+    *,
+    style: _StoryStyle,
+    footer_prefix: str,
+    now: datetime,
+) -> _BuiltDigest | None:
+    """Preferred layout: inline story tiles plus a thumbnail strip for videos."""
+    content = _header_content(edition, footer_prefix)
+    ordered = sorted(categories, key=lambda item: item.order)
+    videos = _video_pairs(ordered)
+    video_ids = {id(story) for _, story in videos}
+
+    fields: list[dict[str, Any]] = []
+    for category in ordered:
+        for story in sorted(
+            category.stories, key=lambda item: (-item.published_at.timestamp(), item.title)
+        ):
+            if id(story) in video_ids:
+                continue
+            fields.append(
+                {
+                    "name": _grid_field_name(category, story, style),
+                    "value": _grid_field_value(story, style, now),
+                    "inline": True,
+                }
+            )
+
+    embeds: list[dict[str, Any]] = []
+    total_text = 0
+    for chunk in _chunk_fields(fields):
+        embed = _grid_embed(chunk, ordered[0].color if ordered else "#5865F2")
+        updated = _add_embed(len(embeds), total_text, embed)
+        if updated is None:
+            return None
+        embeds.append(embed)
+        total_text = updated
+
+    for category, story in videos:
+        card = _story_card(category, story, style, now)
+        updated = _add_embed(len(embeds), total_text, card)
+        if updated is None:
+            return None
+        embeds.append(card)
+        total_text = updated
+
+    return _BuiltDigest(content=content, embeds=tuple(embeds))
+
+
 def _header_content(edition: DigestEdition, footer_prefix: str) -> str:
     """The digest header: short, like a headline."""
     return truncate(f"# News — {edition.edition_date}", MAX_CONTENT_CHARS)
@@ -422,7 +541,7 @@ def _source_note(edition: DigestEdition) -> str:
     return f"DI · {edition.source_healthy_count} healthy · {edition.source_failed_count} failed"
 
 
-def _try_build(
+def _try_category_build(
     edition: DigestEdition,
     categories: tuple[DigestCategory, ...],
     *,
@@ -430,31 +549,8 @@ def _try_build(
     footer_prefix: str,
     now: datetime,
 ) -> _BuiltDigest | None:
+    """Final fallback: one embed per non-empty category."""
     content = _header_content(edition, footer_prefix)
-
-    # Preferred layout: one embed per story ("square"/card). Falls back to
-    # per-category blocks when the edition does not fit the embed budget.
-    cards: list[dict[str, Any]] = []
-    total_text = 0
-    fits = True
-    for category in sorted(categories, key=lambda item: item.order):
-        if not category.stories:
-            continue
-        for story in sorted(
-            category.stories, key=lambda item: (-item.published_at.timestamp(), item.title)
-        ):
-            card = _story_card(category, story, style, now)
-            size = _embed_text_length(card)
-            if len(cards) >= MAX_EMBEDS_PER_MESSAGE or total_text + size > MAX_EMBED_TEXT_CHARS:
-                fits = False
-                break
-            cards.append(card)
-            total_text += size
-        if not fits:
-            break
-
-    if fits and cards:
-        return _BuiltDigest(content=content, embeds=tuple(cards))
 
     embed_groups: list[list[dict[str, Any]]] = []
     embed_count = 0
@@ -524,21 +620,13 @@ def build_digest_messages(
 ) -> tuple[DiscordMessage, ...]:
     """Build the whole edition as exactly one Discord message.
 
-    One embed per story ("square") is preferred; the builder falls back to
-    per-category blocks when the edition does not fit the embed budget, keeping
-    one embed per non-empty category. The source-health note is attached to the
-    last embed footer.
+    Inline story tiles are preferred; three fields per row give a compact grid
+    on desktop. YouTube stories use a small thumbnail strip instead of tiles.
+    Per-category embeds remain the final fallback. The source-health note is
+    attached to the last embed footer.
     """
-    for style in _STORY_STYLES:
-        built = _try_build(
-            edition,
-            categories,
-            style=style,
-            footer_prefix=footer_prefix,
-            now=now,
-        )
-        if built is None:
-            continue
+
+    def finish(built: _BuiltDigest) -> tuple[DiscordMessage, ...]:
         embeds = list(built.embeds)
         if embeds:
             embeds[-1]["footer"] = {"text": _source_note(edition)}
@@ -557,6 +645,30 @@ def build_digest_messages(
                 username=username,
             ),
         )
+
+    # The grid is preferred even when it needs a shorter style; the
+    # per-category fallback is only tried after every grid style has failed.
+    for style in _STORY_STYLES:
+        built = _try_grid_build(
+            edition,
+            categories,
+            style=style,
+            footer_prefix=footer_prefix,
+            now=now,
+        )
+        if built is not None:
+            return finish(built)
+
+    for style in _STORY_STYLES:
+        built = _try_category_build(
+            edition,
+            categories,
+            style=style,
+            footer_prefix=footer_prefix,
+            now=now,
+        )
+        if built is not None:
+            return finish(built)
 
     # Defensive fallback: an edition with pathological URLs still produces one
     # valid message instead of failing publication.

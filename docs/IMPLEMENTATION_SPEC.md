@@ -38,7 +38,7 @@ gateway, inbound ports.
 | Max per edition | 32 distinct stories |
 | Raw article retention | 90 days |
 | Edition metadata retention | indefinite (configurable) |
-| Discord layout | one message per edition: short `# News — date` header in content, one embed "square" per story with fallback to one embed per category, small source-health note at the end |
+| Discord layout | one message per edition: short `# News — date` header in content, inline grid tiles (three columns on desktop) with a thumbnail strip for video stories, fallback to one embed per category, small source-health note at the end |
 | Article scraping | off |
 | Translation | off (`provider: none`), original-language fallback |
 | Publication armed | **false** on a fresh install |
@@ -178,13 +178,16 @@ bounded in-flight work, persists state and releases locks.
 ## 10. Digest and Discord delivery
 
 One message per edition: a short header (`# News — <local date>`) in the message
-content, then one embed "square" per story (category colour, thumbnail when the
-link is a YouTube video, clickable headline, compact description, source, age,
-timestamp). When the edition cannot fit Discord's 10-embed budget, the builder
-falls back to one coloured embed per non-empty category, with continuation lines
-overflowing into the message content instead of adding notifications. Every
-non-empty category keeps its own embed section. A very small note at the end
-(`DI · N healthy · M failed`) reports source health.
+content, then stories as inline embed fields — three fields per row on desktop,
+one story per tile. Each tile carries a short category tag, clickable headline,
+compact description, source, age and absolute timestamp. YouTube stories use a
+small strip of thumbnail cards instead of tiles and are not duplicated. When an
+edition cannot fit Discord's field or text budget, the builder shortens metadata
+and then falls back to one coloured embed per non-empty category, with
+continuation lines overflowing into the message content instead of adding
+notifications. Every non-empty category keeps its own embed section. A very small
+note at the end (`DI · N healthy · M failed`) reports source health. Discord
+controls the exact tile size and may stack inline fields on mobile.
 
 Header: local date only; counts, edition ID, per-source health and degraded
 notice were removed from the headline. Each story: clickable headline (compact,
@@ -195,9 +198,10 @@ backdated edition whose newest selected article was published later — there th
 newest publication time is the reference so ages stay meaningful and non-negative.
 
 Limits enforced: 2,000 characters per message content, 10 embeds per message,
-6,000 characters of embed text per message, plus per-field limits. URLs are
-validated, Markdown escaped, `allowed_mentions: {"parse": []}` always set,
-`wait=true` used to capture message IDs. Webhook URLs never appear in logs.
+25 fields per embed, 6,000 characters of embed text per message, plus per-field
+limits. URLs are validated, Markdown escaped, `allowed_mentions: {"parse": []}`
+always set, `wait=true` used to capture message IDs. Webhook URLs never appear in
+logs.
 
 **Delivery semantics.** Durable outbox with immutable payloads keyed by edition
 and message index. States: `pending → sending → confirmed → deleted`, with

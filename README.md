@@ -20,33 +20,37 @@ no AI API.
   and novelty — every component recorded and explainable.
 - Freezes one immutable edition per day, with a durable delivery outbox.
 - Sends exactly one Discord message per edition: a short `# News — date` header,
-  plus one embed "square" per story (with colour, thumbnail and link), or one
-  embed per category when an edition is too large for the per-story layout. Every
-  non-empty category keeps its own section. Each story is summarised in about
-  thirty words. With local preview and explicit reconciliation.
+  plus a three-column grid of story tiles (one story per tile), with a thumbnail
+  strip for videos or one embed per category as the final fallback. Every non-empty
+  category keeps its own section. Each story is summarised in about thirty words.
+  With local preview and explicit reconciliation.
 - Deletes its own digest messages older than seven days through a daily cleanup
   job, with a `--dry-run`/`--confirm` manual command.
 
 ## Digest format
 
-The notification is deliberately compact. A single message carries a simple
-header and one embed "square" per story when the edition fits Discord's 10-embed
-limit; larger editions fall back to one coloured embed per category with
-continuation lines overflowing into the message content — every non-empty category
-still gets its own section. A very small note at the end reports source health
+The notification is deliberately compact. A single message carries a short header
+and the stories as inline tiles in a three-column grid (one story per tile; three
+per row on desktop). Each tile shows a category tag, a clickable headline, a
+compact summary, the source, age and an absolute timestamp. The two YouTube stories
+use a small thumbnail strip after the grid so their `hqdefault` images survive;
+they are never duplicated as tiles. Very large editions shorten metadata first,
+then fall back to one coloured embed per category with continuation lines
+overflowing into the message content — every non-empty category still gets its own
+section. A very small note at the end reports source health
 (`DI · N healthy · M failed`).
 
 ```
 # News — 2026-11-28
 
-[Headline](https://example.com/story)
-first thirty words of the summary… · Source · 2 h
+INTL · [Headline](https://example.com/story)
+first thirty words of the summary… · Source · 2 h · 2026-11-28T06:00:00Z
 ```
 
-Each story is summarised in at most thirty words, keeping the source and age;
-alternate outlets are added only when the message still fits. YouTube stories in
-Video Picks show an `hqdefault` thumbnail. Nothing is ever split into a second
-notification.
+Each story is summarised in at most thirty words, keeping the source, age and
+timestamp; alternate outlets are added only when the tile still fits. Discord
+controls the exact tile width and may stack the fields on mobile. Nothing is ever
+split into a second notification.
 
 ## Sources
 

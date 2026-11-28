@@ -70,7 +70,7 @@ is recorded below.
 | D29 | Backup and restore use SQLite's online backup API, not file copies | consistent WAL-safe snapshots; restore works across filesystems and refuses the live database path | yes |
 | D30 | Retention prunes raw articles, history, old runs and empty clusters, but keeps edition snapshots and delivery history unless explicitly configured otherwise | preserves what was actually sent while bounding the raw corpus | yes |
 | D31 | `DI__RANKING__...` overrides merge into `ranking.yaml`, while other list files stay file-only | restores the documented `defaults < YAML < environment` precedence for the one nested policy file that benefits from it without inventing an env syntax for lists | yes |
-| D32 | One edition is delivered as exactly one Discord message: a short header in content, one embed "square" per story when it fits, otherwise one embed per non-empty category with overflow into content | the owner asked for a single notification and UI-like squares; fallback shortens story metadata before any split could happen | yes |
+| D32 | One edition is delivered as exactly one Discord message: a short header in content, one embed "square" per story when it fits, otherwise one embed per non-empty category with overflow into content (layout later superseded by D45) | the owner asked for a single notification and UI-like squares; fallback shortens story metadata before any split could happen | yes |
 | D33 | Story descriptions are truncated to thirty words before publishing; metadata (age, alternates) and full excerpts are dropped first | ten words proved too terse; thirty words stays scannable while giving the reader real context | yes |
 | D34 | YouTube channels live in a dedicated `video_picks` category, last in display order | “Le Dessous des Cartes” is geopolitical and “Razão Automóvel” is automotive, so neither maps cleanly onto an existing category | yes |
 | D35 | `video_picks` is `source_only` and keeps the latest eligible video per source; the diversity fallback never re-adds a source already at its per-source cap | the owner asked for just the last video of each channel; the inverted fallback was adding duplicate videos from the same channel | yes |
@@ -83,6 +83,7 @@ is recorded below.
 | D42 | Webhook deletion is opt-in: a daily `discord-cleanup` job deletes this webhook's confirmed messages older than seven days (404 = already gone), and a manual `cleanup-messages` requires `--dry-run` or `--confirm` | the owner asked for automatic weekly cleanup; webhooks can delete only their own messages, so other content is never touched | yes |
 | D43 | `candidate_articles()` excludes disabled sources | a removed feed must stop contributing to new editions; history and immutable edition snapshots keep their rows | yes |
 | D44 | `nature` replaced by `science_org_news` | Nature serves an HTML challenge/CSP document to the container, which the safe XML parser rejects | yes |
+| D45 | Preferred digest layout is a three-column inline field grid with a separate video thumbnail strip | the owner asked for one story per tile in three columns; inline fields cannot carry images, so the two YouTube stories keep their thumbnails in a short strip and are not duplicated as tiles; per-category embeds remain the final fallback | yes |
 
 ## Verification evidence
 
@@ -148,6 +149,8 @@ is recorded below.
 | 2026-11-28 | final gate | `ruff check`, `ruff format --check`, `mypy src`, `pytest -q` | all checks passed; 71 files formatted; 38 source files typed; 335 tests pass |
 | 2026-11-28 | fallback/age/PT preview | `preview --date 2026-11-25 --json` on throwaway DB | one message, 19-char header, 8 embed sections (all non-empty categories), age labels present, zero The Portugal News stories |
 | 2026-11-28 | disabled-source regression | `pytest tests/integration/test_processing.py` | articles from disabled sources excluded from new candidates |
+| 2026-11-28 | grid layout | `pytest tests/unit/test_discord_payloads.py tests/integration/test_editions.py` | inline three-column tiles, 25-field chunking, video thumbnail strip with no duplicate tiles, field length caps, category fallback and age labels covered |
+| 2026-11-28 | grid layout preview | `preview --date 2026-11-28 --json` on throwaway DB | one message, inline grid tiles, two video thumbnails, source-health note, all Discord limits respected |
 
 | 2026-11-25 | dev image | `docker build --target dev -t daily-intelligence-dev .` | built |
 | 2026-11-25 | runtime image | `docker build --target runtime -t daily-intelligence:0.1.0 .` | built |

@@ -224,8 +224,12 @@ def test_backdated_edition_uses_meaningful_age_labels(
         edition_date="2026-11-24"
     )
     payload = json.loads(repository.outbox(result.edition["id"])[0]["payload_json"])
-    descriptions = [str(embed.get("description", "")) for embed in payload.get("embeds", [])]
+    texts: list[str] = []
+    for embed in payload.get("embeds", []):
+        texts.append(str(embed.get("description", "")))
+        texts.extend(str(field.get("value", "")) for field in embed.get("fields", []))
 
-    assert descriptions
-    assert any("3 h" in description for description in descriptions)
-    assert not all("1 min" in description for description in descriptions)
+    non_empty = [text for text in texts if text]
+    assert non_empty
+    assert any("3 h" in text for text in non_empty)
+    assert not all("1 min" in text for text in non_empty)

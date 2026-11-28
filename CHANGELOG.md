@@ -10,12 +10,13 @@ All notable changes to this project are documented here. The format follows
 
 - Single-notification Discord digest: one message per edition with a short
   `# News — <date>` header in the message content and a small trailing source-health
-  note (`DI · N healthy · M failed`). Preferred layout is one coloured embed "square"
-  per story — with a YouTube thumbnail, clickable headline, compact thirty-word
-  description, source, age and timestamp; long editions fall back to one embed per
-  non-empty category, overflowing the earliest categories into the content budget
-  instead of sending extra messages. Delivery retries, ambiguity handling and outbox
-  behaviour are unchanged.
+  note (`DI · N healthy · M failed`). Preferred layout is a three-column inline grid
+  with one story per tile — a category tag, clickable headline, compact thirty-word
+  description, source, age and timestamp — followed by a small thumbnail strip for
+  the two YouTube stories. Long editions shorten metadata first, then fall back to
+  one embed per non-empty category, overflowing the earliest categories into the
+  content budget instead of sending extra messages. Delivery retries, ambiguity
+  handling and outbox behaviour are unchanged.
 - The `video_picks` category accepts only its two YouTube sources (`source_only`) and
   keeps just the latest video from each. The diversity fallback no longer re-adds
   stories from sources already at their per-source cap.
@@ -132,6 +133,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The preferred digest layout is now a three-column inline field grid (three
+  stories per row on desktop) instead of one embed "square" per story. YouTube
+  stories move to a separate thumbnail strip so their images remain visible and
+  are not repeated as grid tiles. Discord limits now include 25 fields per embed.
 - International News and Politics and Economics now follow a policy split:
   elections, diplomacy, sanctions, government/EU decisions, rates, inflation and
   trade route to Politics and Economics; International keeps conflict,

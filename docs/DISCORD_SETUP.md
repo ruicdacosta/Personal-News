@@ -1,10 +1,11 @@
 # Discord setup
 
 Daily Intelligence sends exactly one message per edition to a single webhook: a
-short `# News — <date>` header in the message content, one embed "square" per
-story when the edition fits, with a small source-health note at the end. It is not a bot, has no gateway connection and never opens an inbound
-port. A full bot with slash commands may be added later; the current delivery
-contract is webhook-based and keeps that work out of scope.
+short `# News — <date>` header in the message content, stories as inline tiles in
+a three-column grid (with a thumbnail strip for the two YouTube videos), and a
+small source-health note at the end. It is not a bot, has no gateway connection and
+never opens an inbound port. A full bot with slash commands may be added later;
+the current delivery contract is webhook-based and keeps that work out of scope.
 
 ## Create the webhooks
 
@@ -132,16 +133,18 @@ anything when publication is unarmed or no production webhook resolves.
 
 - Header: `# News — <local date>` only; the counts, edition ID and verbose source
   line were removed. A small note at the end reads `DI · N healthy · M failed`.
-- One message per edition. Preferred layout: one coloured embed "square" per
-  story, with a YouTube thumbnail for video links. When the edition exceeds the
-  10-embed budget, the builder falls back to one embed per non-empty category,
-  with continuation lines overflowing into the message content. Every non-empty
-  category keeps its own embed section.
-- Each story: clickable headline, source, age, compact thirty-word description,
-  preprint marker where relevant, and alternate-source links when the message fits.
-- Limits: 2,000 characters per message, 10 embeds per message, 6,000 characters of
-  embed text per message. Overflow categories move into the message content instead
-  of creating additional notifications.
+- One message per edition. Preferred layout: inline embed fields, one story per
+  tile, three fields per row on desktop. YouTube stories use a small thumbnail
+  strip instead of tiles and are never duplicated. When the edition cannot fit the
+  field or text budget, the builder shortens metadata, then falls back to one
+  embed per non-empty category with continuation lines in the message content.
+- Each tile: short category tag, clickable headline, source, age, absolute
+  timestamp, compact thirty-word description, preprint marker where relevant, and
+  alternate-source links when the message fits.
+- Limits: 2,000 characters per message, 10 embeds per message, 25 fields per
+  embed and 6,000 characters of embed text per message. Discord controls the exact
+  tile width and may stack fields on mobile. Overflow categories move into the
+  message content instead of creating additional notifications.
 - `allowed_mentions` is always disabled; feed text is escaped, never interpreted
   as Markdown or instructions.
 

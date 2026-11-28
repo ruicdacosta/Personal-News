@@ -28,21 +28,23 @@ is not delivery history.
 ## Payloads
 
 One message carries the whole edition. The header (`# News — <local date>`) lives
-in the message content. The preferred layout is one embed "square" per story: the
-category colour, a YouTube thumbnail when available, the clickable headline as
-title, a compact (thirty-word) description with source and age, and the publication
-timestamp. When the edition does not fit the 10-embed or 6,000-character embed-text
-budget, the builder falls back to one embed per non-empty category (a category may
-split into continuation embeds with a `(cont.)` suffix when a single description
-would exceed the embed description limit), with the earliest categories overflowing
-into the message content rather than becoming extra notifications. Every non-empty
-category keeps its own embed section, even in fallback layouts; a category is never
-reduced to plain-text overflow while others get embeds. Age labels are measured
-from the edition preparation time, except for a backdated edition whose newest
-selected article was published later — there the newest publication time is used
-so ages never go negative. A footer on the last embed — or a trailing content line
-when there are no embeds — carries the small source-health note
-(`DI · N healthy · M failed`).
+in the message content. The preferred layout is an inline field grid: one story per
+tile, three fields per row on desktop. Each tile carries a short category tag,
+clickable headline, compact (thirty-word) description with source and age, and an
+absolute timestamp. YouTube stories use a small strip of thumbnail cards instead
+of tiles and are never duplicated. When the edition does not fit the 25-field or
+6,000-character embed-text budget, the builder first tries shorter styles and then
+falls back to one embed per non-empty category (a category may split into
+continuation embeds with a `(cont.)` suffix when a single description would exceed
+the embed description limit), with the earliest categories overflowing into the
+message content rather than becoming extra notifications. Every non-empty category
+keeps its own embed section, even in fallback layouts. Age labels are measured from
+the edition preparation time, except for a backdated edition whose newest selected
+article was published later — there the newest publication time is used so ages
+never go negative. A footer on the last embed — or a trailing content line when
+there are no embeds — carries the small source-health note
+(`DI · N healthy · M failed`). Discord controls the exact tile width and may stack
+inline fields on mobile.
 
 Enforced limits:
 
@@ -50,6 +52,7 @@ Enforced limits:
 | --- | --- |
 | content | 2,000 characters |
 | embeds per message | 10 |
+| fields per embed | 25 |
 | embed text per message | 6,000 characters |
 | embed title | 256 characters |
 | embed description | 4,096 characters |
