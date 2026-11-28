@@ -19,25 +19,31 @@ no AI API.
 - Scores each story on relevance, freshness, source preference, personal interest
   and novelty — every component recorded and explainable.
 - Freezes one immutable edition per day, with a durable delivery outbox.
-- Sends exactly one Discord message per edition: a short header, plus one embed
-  per non-empty category, each story summarised in about ten words with its source
-  and a safe link. With local preview and explicit reconciliation.
+- Sends exactly one Discord message per edition: a short `# News — date` header,
+  plus one embed "square" per story (with colour, thumbnail and link), or one
+  embed per category when an edition is too large for the per-story layout. Each
+  story is summarised in about thirty words. With local preview and explicit
+  reconciliation.
 
 ## Digest format
 
-The notification is deliberately compact. A single message carries the edition
-header (date, story/category counts, source health) and one embed per category.
-Each story line is short enough to scan:
+The notification is deliberately compact. A single message carries a simple
+header and one embed "square" per story when the edition fits Discord's 10-embed
+limit; larger editions fall back to one coloured embed per category with the
+earliest categories overflowing into the message content. A very small note at
+the end reports source health (`DI · 43 healthy · 0 failed`).
 
 ```
-**International News**
-• [Headline](https://example.com/story) — first ten words of the summary… · Source · 2 h
+# News — 2026-11-28
+
+[Headline](https://example.com/story)
+first thirty words of the summary… · Source · 2 h
 ```
 
-Descriptions are truncated to ten words, the source name and age are kept, and
-alternate outlets are added only when the message still fits Discord's limits.
-Long editions fall back to shorter descriptions instead of splitting into more
-than one notification.
+Each story is summarised in at most thirty words, keeping the source and age;
+alternate outlets are added only when the message still fits. YouTube stories in
+Video Picks show an `hqdefault` thumbnail. Nothing is ever split into a second
+notification.
 
 ## Sources
 
@@ -48,8 +54,9 @@ than one notification.
   point at the final HTTPS RSS endpoints, and the latest collection reported zero
   failed sources.
 - YouTube channels `Le Dessous des Cartes` (ARTE) and `Razão Automóvel` are collected
-  through the official YouTube Atom feeds into the `video_picks` category, where
-  they appear as short video lines with a clickable link.
+  through the official YouTube Atom feeds into the `video_picks` category. The
+  latest video from each channel appears as a Video Picks card with a clickable
+  link and a YouTube thumbnail.
 
 ## What it deliberately does not do
 

@@ -8,7 +8,8 @@ best-scoring category that still has room.
 
 Caps are ceilings, never quotas. The first pass enforces the per-source cap. If
 ``allow_diversity_fallback`` is on and a category still has room, a second pass
-may add another story from the same source and records the fallback reason.
+may add another story from an unused source and records the fallback reason. Source-only
+categories accept at most one story per associated source, always the latest.
 """
 
 from __future__ import annotations
@@ -107,6 +108,29 @@ def select_stories(
         eligible.append(candidate)
 
     eligible.sort(key=_sort_key)
+
+    # Source-only categories (e.g. Video Picks) accept stories from their
+    # associated sources alone; when a source delivered several eligible
+    # stories, only the latest one may be picked.
+    source_only_ids = {c.category.id for c in eligible if c.category.source_only}
+    if source_only_ids:
+        chosen: dict[tuple[str, str], SelectionCandidate] = {}
+        keys: list[tuple[str, str]] = []
+        kept: list[SelectionCandidate] = []
+        for candidate in eligible:
+            if candidate.category.id not in source_only_ids:
+                kept.append(candidate)
+                continue
+            key = (candidate.category.id, candidate.article.source_id)
+            if key not in chosen:
+                keys.append(key)
+            current = chosen.get(key)
+            if current is None or candidate.article.published_at > current.article.published_at:
+                chosen[key] = candidate
+        kept.extend(chosen[key] for key in keys)
+        eligible = kept
+    eligible.sort(key=_sort_key)
+
     selected: list[SelectionCandidate] = []
     selected_clusters: set[str] = set()
     fallback_clusters: set[str] = set()
@@ -150,7 +174,7 @@ def select_stories(
             if category_counts.get(category_id, 0) >= category_cap(candidate.category):
                 continue
             key = (category_id, candidate.article.source_id)
-            if source_counts.get(key, 0) < source_cap(candidate.category):
+            if source_counts.get(key, 0) >= source_cap(candidate.category):
                 continue
             selected.append(candidate)
             selected_clusters.add(candidate.cluster_id)

@@ -406,6 +406,7 @@ categories:
     half_life_hours: 168
     max_per_source: 1
     source_prior: 0.72
+    source_only: true
     description: Recent videos from the selected YouTube channels.
     keywords:
       positive:

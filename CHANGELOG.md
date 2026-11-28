@@ -8,11 +8,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- Single-notification Discord digest: one message per edition with the header in
-  the message content and one embed per non-empty category; long editions overflow
-  category blocks into the content budget instead of sending extra messages. Stories
-  render with compact ten-word descriptions, source, age and alternate links when the
-  message fits. Delivery retries, ambiguity handling and outbox behaviour are unchanged.
+- Single-notification Discord digest: one message per edition with a short
+  `# News — <date>` header in the message content and a small trailing source-health
+  note (`DI · N healthy · M failed`). Preferred layout is one coloured embed "square"
+  per story — with a YouTube thumbnail, clickable headline, compact thirty-word
+  description, source, age and timestamp; long editions fall back to one embed per
+  non-empty category, overflowing the earliest categories into the content budget
+  instead of sending extra messages. Delivery retries, ambiguity handling and outbox
+  behaviour are unchanged.
+- The `video_picks` category accepts only its two YouTube sources (`source_only`) and
+  keeps just the latest video from each. The diversity fallback no longer re-adds
+  stories from sources already at their per-source cap.
 - New `video_picks` category and two YouTube channel sources: `le_dessous_des_cartes`
   (Le Dessous des Cartes — ARTE) and `razao_automovel` (Razão Automóvel), fed through
   the official YouTube Atom feeds.

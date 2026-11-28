@@ -51,10 +51,14 @@ target.
 
 The single-message digest and the YouTube sources landed on top of phase 7. The
 full gate re-ran green in the dev image: `ruff check`, `ruff format --check`,
-`mypy src` and `pytest` (325 tests, no live network, no real webhook). The live
+`mypy src` and `pytest` (326 tests, no live network, no real webhook). The live
 `validate-feeds --live` pass reported all 43 enabled sources healthy and the
 local preview of the 2026-11-28 edition rendered exactly one message within all
-Discord limits.
+Discord limits. Refinements after that pass added per-story "square" embeds with
+YouTube thumbnails, thirty-word descriptions, a short header with a trailing
+source-health note, and a `source_only` Video Picks category that keeps only the
+latest video of each channel; the inverted diversity fallback that re-added
+same-source videos was fixed.
 
 ## Test groups
 

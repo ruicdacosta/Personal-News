@@ -29,6 +29,7 @@ def _article(
     source_id: str = "source-1",
     published_at: datetime | None = None,
     source_weight: float = 0.8,
+    source_categories: tuple[str, ...] = ("international",),
 ) -> ArticleRecord:
     title = f"Story {article_id}"
     canonical = f"https://example.com/{article_id}"
@@ -47,7 +48,7 @@ def _article(
         source_id=source_id,
         source_name=f"Source {source_id}",
         source_weight=source_weight,
-        source_categories=("international",),
+        source_categories=source_categories,
     )
 
 
@@ -160,6 +161,8 @@ def test_source_diversity_cap_then_fallback() -> None:
     )
     assert capped.story_count == 1
 
+    # The diversity fallback must not re-add stories from a source that already
+    # hit its per-source ceiling.
     fallback = select_stories(
         candidates,
         ranking=_ranking(
@@ -168,8 +171,51 @@ def test_source_diversity_cap_then_fallback() -> None:
         publication=_publication(),
         now=NOW,
     )
-    assert fallback.story_count == 3
-    assert sum(1 for story in fallback.stories if story.reason == "diversity_fallback") == 2
+    assert fallback.story_count == 1
+    assert fallback.stories[0].article.id == "a0"
+    assert not any(story.reason == "diversity_fallback" for story in fallback.stories)
+
+
+def test_source_only_category_keeps_latest_story_per_source() -> None:
+    category = _category(
+        source_only=True,
+        max_articles=4,
+        max_per_source=1,
+        max_age_hours=336,
+        half_life_hours=168,
+    )
+    older = _article(
+        "a1",
+        source_id="yt-1",
+        published_at=NOW - timedelta(hours=48),
+        source_categories=(category.id,),
+    )
+    newer = _article(
+        "a2",
+        source_id="yt-1",
+        published_at=NOW - timedelta(hours=2),
+        source_categories=(category.id,),
+    )
+    other = _article(
+        "a3",
+        source_id="yt-2",
+        published_at=NOW - timedelta(hours=1),
+        source_categories=(category.id,),
+    )
+    result = select_stories(
+        (
+            _candidate("c1", older, category, 90),
+            _candidate("c2", newer, category, 80),
+            _candidate("c3", other, category, 70),
+        ),
+        ranking=_ranking(),
+        publication=_publication(),
+        now=NOW,
+    )
+    assert result.story_count == 2
+    by_source = {story.article.source_id: story for story in result.stories}
+    assert by_source["yt-1"].article.id == "a2"
+    assert by_source["yt-2"].article.id == "a3"
 
 
 def test_below_min_score_is_rejected() -> None:

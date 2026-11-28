@@ -27,12 +27,17 @@ is not delivery history.
 
 ## Payloads
 
-One message carries the whole edition. The header lives in the message content;
-each non-empty category becomes an embed (one category may split into continuation
-embeds with a `(cont.)` suffix when a single description would exceed the embed
-description limit). When the aggregate embed text budget would be exceeded, the
-earliest categories overflow into the message content rather than becoming extra
-notifications.
+One message carries the whole edition. The header (`# News — <local date>`) lives
+in the message content. The preferred layout is one embed "square" per story: the
+category colour, a YouTube thumbnail when available, the clickable headline as
+title, a compact (thirty-word) description with source and age, and the publication
+timestamp. When the edition does not fit the 10-embed or 6,000-character embed-text
+budget, the builder falls back to one embed per non-empty category (a category may
+split into continuation embeds with a `(cont.)` suffix when a single description
+would exceed the embed description limit), with the earliest categories overflowing
+into the message content rather than becoming extra notifications. A footer on the
+last embed — or a trailing content line when there are no embeds — carries the small
+source-health note (`DI · N healthy · M failed`).
 
 Enforced limits:
 

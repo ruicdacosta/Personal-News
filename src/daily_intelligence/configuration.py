@@ -253,6 +253,7 @@ class CategoryConfig(_StrictModel):
     source_prior: float = Field(default=0.7, ge=0.0, le=1.0)
     description: str = Field(default="", max_length=200)
     keywords: CategoryKeywords = Field(default_factory=CategoryKeywords)
+    source_only: bool = Field(default=False)
 
     @field_validator("keywords")
     @classmethod

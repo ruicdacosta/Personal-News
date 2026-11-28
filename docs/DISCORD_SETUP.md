@@ -1,8 +1,8 @@
 # Discord setup
 
-Daily Intelligence sends exactly one message per edition to a single webhook: the
-edition header in the message content, plus one embed per non-empty category with
-its stories. It is not a bot, has no gateway connection and never opens an inbound
+Daily Intelligence sends exactly one message per edition to a single webhook: a
+short `# News — <date>` header in the message content, one embed "square" per
+story when the edition fits, with a small source-health note at the end. It is not a bot, has no gateway connection and never opens an inbound
 port. A full bot with slash commands may be added later; the current delivery
 contract is webhook-based and keeps that work out of scope.
 
@@ -111,11 +111,13 @@ edition state and message states.
 
 ## Message layout
 
-- Header: local date, edition ID, story counts, healthy/failed source counts and a
-  degraded notice when relevant.
-- One message per edition. The header is the message content; each non-empty
-  category has a coloured embed with up to four stories.
-- Each story line: clickable headline, source, age, compact ten-word description,
+- Header: `# News — <local date>` only; the counts, edition ID and verbose source
+  line were removed. A small note at the end reads `DI · 43 healthy · 0 failed`.
+- One message per edition. Preferred layout: one coloured embed "square" per
+  story, with a YouTube thumbnail for video links. When the edition exceeds the
+  10-embed budget, the builder falls back to one embed per non-empty category,
+  with the earliest categories overflowing into the message content.
+- Each story: clickable headline, source, age, compact thirty-word description,
   preprint marker where relevant, and alternate-source links when the message fits.
 - Limits: 2,000 characters per message, 10 embeds per message, 6,000 characters of
   embed text per message. Overflow categories move into the message content instead

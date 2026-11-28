@@ -137,8 +137,10 @@ The two requested channels are integrated through YouTube's official Atom feed:
 | Razão Automóvel | `razao_automovel` | <https://www.youtube.com/feeds/videos.xml?channel_id=UC8qGyNRvqLz0ebSljdsB4jw> | video_picks | pt | 0.70 |
 
 Video entries are treated as ordinary sources: titles, descriptions and publication
-dates come from the Atom feed, and the digest renders the compact ten-word summary
-with a clickable YouTube video link.
+dates come from the Atom feed. The `video_picks` category is `source_only`, so it
+accepts only those two channels and keeps just the latest video of each; the digest
+renders it at the end as a card with a compact thirty-word summary, a clickable
+YouTube link and an `hqdefault` thumbnail.
 
 ## Re-verifying
 

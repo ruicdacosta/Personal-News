@@ -38,7 +38,7 @@ gateway, inbound ports.
 | Max per edition | 32 distinct stories |
 | Raw article retention | 90 days |
 | Edition metadata retention | indefinite (configurable) |
-| Discord layout | one message per edition: header in content plus one embed per non-empty category |
+| Discord layout | one message per edition: short `# News — date` header in content, one embed "square" per story with fallback to one embed per category, small source-health note at the end |
 | Article scraping | off |
 | Translation | off (`provider: none`), original-language fallback |
 | Publication armed | **false** on a fresh install |
@@ -177,16 +177,19 @@ bounded in-flight work, persists state and releases locks.
 
 ## 10. Digest and Discord delivery
 
-One message per edition: the header (local date, edition ID, counts, healthy/failed
-source counts, degraded notice) plus one embed per non-empty category, each carrying
-its stories. The message content budget and the aggregate embed text budget are both
-enforced; when the budget would be exceeded, the earliest categories overflow into the
-message content instead of adding notifications.
+One message per edition: a short header (`# News — <local date>`) in the message
+content, then one embed "square" per story (category colour, thumbnail when the
+link is a YouTube video, clickable headline, compact description, source, age,
+timestamp). When the edition cannot fit Discord's 10-embed budget, the builder
+falls back to one coloured embed per non-empty category, with the earliest
+categories overflowing into the message content instead of adding notifications.
+A very small note at the end (`DI · N healthy · M failed`) reports source health.
 
-Header: local date, edition ID, counts, healthy/failed source counts, degraded
-notice. Each story line: clickable headline (compact, ten words by default), source,
-age, preprint marker where relevant, alternate source links when space allows. The
-compact description heuristic truncates to ten words.
+Header: local date only; counts, edition ID, per-source health and degraded
+notice were removed from the headline. Each story: clickable headline (compact,
+thirty words by default), source, age, preprint marker where relevant, alternate
+source links when space allows. The compact description heuristic truncates to
+thirty words.
 
 Limits enforced: 2,000 characters per message content, 10 embeds per message,
 6,000 characters of embed text per message, plus per-field limits. URLs are

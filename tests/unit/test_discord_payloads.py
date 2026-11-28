@@ -1,4 +1,4 @@
-"""Discord payload construction: one message, compact lines, limits, escaping."""
+"""Discord payload construction: one message, card layout, compact lines, limits."""
 
 from __future__ import annotations
 
@@ -77,9 +77,10 @@ def _embed_text(embed: dict[str, object]) -> int:
     return len(str(embed.get("title", ""))) + len(str(embed.get("description", "")))
 
 
-def test_compact_description_keeps_first_ten_words() -> None:
-    text = "one two three four five six seven eight nine ten eleven twelve"
-    assert compact_description(text) == "one two three four five six seven eight nine ten…"
+def test_compact_description_keeps_first_thirty_words() -> None:
+    words = [f"word{index}" for index in range(40)]
+    text = " ".join(words)
+    assert compact_description(text) == " ".join(words[:30]) + "…"
     assert compact_description("short text") == "short text"
     assert compact_description("   ") == ""
     assert compact_description("one two three", 2) == "one two…"
@@ -102,7 +103,7 @@ def test_markdown_link_rejects_unsafe_urls() -> None:
     )
 
 
-def test_edition_is_exactly_one_message_with_header_and_category_embed() -> None:
+def test_edition_is_exactly_one_message_with_story_cards() -> None:
     messages = _messages((_category(2),))
     assert len(messages) == 1
     message = messages[0]
@@ -111,36 +112,26 @@ def test_edition_is_exactly_one_message_with_header_and_category_embed() -> None
     assert message.category_id is None
 
     content = message.payload["content"]
-    assert "2026-11-25" in content
-    assert "2026-11-25-abcdef12" in content
-    assert "40 healthy" in content
-    assert "1 failed" in content
-    assert "Degraded" in content
+    assert content == "# News — 2026-11-25"
     assert len(content) <= MAX_CONTENT_CHARS
+
+    embeds = message.payload["embeds"]
+    assert len(embeds) == 2
+    assert embeds[0]["title"] == "Story number 0"
+    assert embeds[1]["title"] == "Story number 1"
+    assert embeds[0]["color"] == 0x3498DB
+    assert embeds[0]["url"] == "https://example.com/story-0"
+    assert embeds[0]["description"] == "A short description of the story. · Example Source · 1 h"
+    assert embeds[1]["description"] == "A short description of the story. · Example Source · 2 h"
+    assert embeds[-1]["footer"] == {"text": "DI · 40 healthy · 1 failed"}
+    assert embeds[0]["timestamp"] == "2026-11-25T06:00:00Z"
+    assert embeds[1]["timestamp"] == "2026-11-25T05:00:00Z"
 
     assert message.payload["allowed_mentions"] == {"parse": []}
     assert message.payload_hash == payload_hash(message.payload)
 
-    embeds = message.payload["embeds"]
-    assert len(embeds) == 1
-    embed = embeds[0]
-    assert embed["title"] == "International News"
-    assert embed["color"] == 0x3498DB
-    assert "Story number 0" in embed["description"]
-    assert "Story number 1" in embed["description"]
-    assert "A short description of the story." in embed["description"]
-    assert "Example Source" in embed["description"]
 
-
-def test_story_lines_use_the_first_ten_description_words() -> None:
-    description = "one two three four five six seven eight nine ten eleven twelve"
-    messages = _messages((_category(0, stories=(_story(0, description=description),)),))
-    text = messages[0].payload["embeds"][0]["description"]
-    assert "one two three four five six seven eight nine ten…" in text
-    assert "eleven" not in text
-
-
-def test_all_categories_share_the_single_message() -> None:
+def test_single_message_keeps_categories_in_order() -> None:
     categories = (
         _category(1, id="international", name="International News", order=0),
         _category(1, id="energy", name="Energy and Sustainability", order=1, color="#2ECC71"),
@@ -148,35 +139,37 @@ def test_all_categories_share_the_single_message() -> None:
     messages = _messages(categories)
     assert len(messages) == 1
     embeds = messages[0].payload["embeds"]
-    assert [embed["title"] for embed in embeds] == [
-        "International News",
-        "Energy and Sustainability",
-    ]
-    assert messages[0].payload["content"].count("Edition") == 1
+    assert len(embeds) == 2
+    assert embeds[0]["color"] == 0x3498DB
+    assert embeds[1]["color"] == 0x2ECC71
 
 
-def test_empty_edition_has_one_message_without_embeds() -> None:
+def test_empty_edition_has_one_message_with_source_note() -> None:
     messages = _messages(())
     assert len(messages) == 1
     assert messages[0].kind == "digest"
     assert "embeds" not in messages[0].payload
+    content = messages[0].payload["content"]
+    assert content.startswith("# News — 2026-11-25")
+    assert "DI · 40 healthy · 1 failed" in content
 
 
 def test_unsafe_story_url_is_plain_text() -> None:
     messages = _messages((_category(0, stories=(_story(0, url="javascript:alert(1)"),)),))
-    text = messages[0].payload["embeds"][0]["description"]
-    assert "Story number 0" in text
+    card = messages[0].payload["embeds"][0]
+    assert card["title"] == "Story number 0"
+    assert "url" not in card
     assert "javascript" not in json.dumps(messages[0].payload)
 
 
 def test_long_title_is_truncated() -> None:
     messages = _messages((_category(0, stories=(_story(0, title="t" * 400),)),))
-    text = messages[0].payload["embeds"][0]["description"]
-    assert "t" * (MAX_STORY_TITLE_CHARS - 1) + "…" in text
-    assert "t" * MAX_STORY_TITLE_CHARS not in text
+    card = messages[0].payload["embeds"][0]
+    assert card["title"] == "t" * (MAX_STORY_TITLE_CHARS - 1) + "…"
+    assert len(card["title"]) <= MAX_STORY_TITLE_CHARS
 
 
-def test_alternate_links_appear_when_space_allows() -> None:
+def test_alternate_links_are_kept_in_the_card() -> None:
     story = _story(
         0,
         alternate_urls=(
@@ -186,20 +179,43 @@ def test_alternate_links_appear_when_space_allows() -> None:
         ),
     )
     messages = _messages((_category(0, stories=(story,)),))
-    text = messages[0].payload["embeds"][0]["description"]
-    assert "also [other.example](https://other.example/report)" in text
-    assert "javascript" not in json.dumps(messages[0].payload)
+    assert (
+        "also [other.example](https://other.example/report)"
+        in messages[0].payload["embeds"][0]["description"]
+    )
 
 
-def test_preprint_and_language_are_handled_without_fields() -> None:
+def test_preprint_marker_is_kept_in_the_card() -> None:
     story = _story(0, description="Plain description", language="pt", is_preprint=True)
     messages = _messages((_category(0, stories=(story,)),))
-    text = messages[0].payload["embeds"][0]["description"]
-    assert "preprint. Plain description" in text
-    assert "language" not in text.lower()
+    card = messages[0].payload["embeds"][0]
+    assert card["description"] == "preprint. Plain description · Example Source · 1 h"
 
 
-def test_large_edition_stays_one_message_and_respects_limits() -> None:
+def test_youtube_thumbnail_is_added_to_video_cards() -> None:
+    messages = _messages(
+        (
+            _category(
+                0,
+                stories=(
+                    _story(
+                        0,
+                        title="Le Dessous des Cartes — ARTE",
+                        url="https://www.youtube.com/watch?v=abc123xyz",
+                    ),
+                    _story(
+                        1, title="Razão Automóvel", url="https://www.youtube.com/shorts/Q8Jt5SNZFWQ"
+                    ),
+                ),
+            ),
+        )
+    )
+    cards = messages[0].payload["embeds"]
+    assert cards[0]["thumbnail"] == {"url": "https://i.ytimg.com/vi/abc123xyz/hqdefault.jpg"}
+    assert cards[1]["thumbnail"] == {"url": "https://i.ytimg.com/vi/Q8Jt5SNZFWQ/hqdefault.jpg"}
+
+
+def test_large_edition_falls_back_to_category_embeds() -> None:
     categories = tuple(
         _category(
             4,

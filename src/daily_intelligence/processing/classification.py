@@ -7,8 +7,10 @@ Relevance combines two signals:
 * weighted bilingual phrase matching over title and description, with word
   boundaries, accent folding and capped repeated matches.
 
-Exclusions and negative keywords reject a category before ranking. Every
-decision carries the terms that produced it so ``explain-score`` can show why.
+Exclusions and negative keywords reject a category before ranking. A category
+flagged ``source_only`` ignores keyword evidence entirely and only accepts
+articles delivered by sources associated with that category. Every decision
+carries the terms that produced it so ``explain-score`` can show why.
 """
 
 from __future__ import annotations
@@ -105,6 +107,16 @@ def classify_article(
     matched = tuple(dict.fromkeys((*matched_title, *matched_description)))
 
     prior = category.source_prior if category.id in article.source_categories else 0.0
+    if category.source_only and category.id not in article.source_categories:
+        return CategoryClassification(
+            article_id=article.id,
+            category_id=category.id,
+            relevance=0.0,
+            decision="rejected",
+            reason="source_not_associated",
+            matched_terms=(),
+            negative_terms=(),
+        )
     keyword = _keyword_score(title, description, category.keywords.positive)
     relevance = _clamp(PRIOR_WEIGHT * prior + KEYWORD_WEIGHT * keyword)
 
