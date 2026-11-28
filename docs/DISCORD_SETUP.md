@@ -1,9 +1,9 @@
 # Discord setup
 
 Daily Intelligence sends exactly one message per edition to a single webhook: a
-short `# News — <date>` header in the message content, stories as inline tiles in
-a two-column grid (with a thumbnail strip for the two YouTube videos), and a
-small source-health note at the end. It is not a bot, has no gateway connection and
+short `# News — <date>` header in the message content, one coloured embed per
+category with two-column story tiles (plus a thumbnail strip for the two YouTube
+videos), and a small source-health note at the end. It is not a bot, has no gateway connection and
 never opens an inbound port. A full bot with slash commands may be added later;
 the current delivery contract is webhook-based and keeps that work out of scope.
 
@@ -133,13 +133,13 @@ anything when publication is unarmed or no production webhook resolves.
 
 - Header: `# News — <local date>` only; the counts, edition ID and verbose source
   line were removed. A small note at the end reads `DI · N healthy · M failed`.
-- One message per edition. Preferred layout: inline embed fields, one story per
-  tile, two tiles per row on desktop. Invisible blank fields fill Discord's third
-  inline slot and pad a short category so each new theme starts on a fresh row.
-  YouTube stories use a small thumbnail strip instead of tiles and are never
-  duplicated. When the edition cannot fit the field or text budget, the builder
-  shortens metadata, then falls back to one embed per non-empty category with
-  continuation lines in the message content.
+- One message per edition. Preferred layout: one coloured embed per non-empty
+  category, with inline story tiles — two per row on desktop. Invisible blank
+  fields fill Discord's third inline slot. YouTube stories use a small thumbnail
+  strip after the category embeds and are never duplicated. When the edition cannot
+  fit the embed, field or text budget, the builder shortens metadata, then tries a
+  shared grid, then falls back to one embed per category with continuation lines
+  in the message content.
 - Each tile: short category tag, clickable headline, source, age, absolute
   timestamp, compact thirty-word description, preprint marker where relevant, and
   alternate-source links when the message fits.

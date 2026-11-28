@@ -10,11 +10,11 @@ All notable changes to this project are documented here. The format follows
 
 - Single-notification Discord digest: one message per edition with a short
   `# News — <date>` header in the message content and a small trailing source-health
-  note (`DI · N healthy · M failed`). Preferred layout is a two-column inline grid
-  with one story per tile — a category tag, clickable headline, compact thirty-word
-  description, source, age and timestamp — plus invisible blank fields that pad each
-  row and start every category on a new line, followed by a small thumbnail strip for
-  the two YouTube stories. Long editions shorten metadata first, then fall back to
+  note (`DI · N healthy · M failed`). Preferred layout is one coloured embed per
+  category with two-column inline story tiles — a category tag, clickable headline,
+  compact thirty-word description, source, age and timestamp — plus invisible blank
+  fields that pad each row, followed by a small thumbnail strip for the two YouTube
+  stories. Long editions shorten metadata first, then try a shared grid and finally
   one embed per non-empty category, overflowing the earliest categories into the
   content budget instead of sending extra messages. Delivery retries, ambiguity
   handling and outbox behaviour are unchanged.
@@ -139,12 +139,12 @@ All notable changes to this project are documented here. The format follows
   category therefore fills whole two-tile rows without a half-empty line. The
   global eligibility floor drops from 55 to 40 so those ceilings are reachable;
   caps remain ceilings and the best-scoring stories are still chosen first.
-- The preferred digest layout is now a two-column inline field grid (two stories
-  per row on desktop) instead of one embed "square" per story. Invisible blank
-  fields fill Discord's third inline slot and pad a short category so the next
-  theme starts on its own line. YouTube stories move to a separate thumbnail strip
-  so their images remain visible and are not repeated as grid tiles. Discord limits
-  now include 25 fields per embed.
+- The preferred digest layout is now one coloured embed per category, each with
+  its stories as two-column inline tiles (two per row on desktop), instead of one
+  embed "square" per story or a single shared grid split by Discord's field limit.
+  Invisible blank fields fill Discord's third inline slot. YouTube stories keep a
+  separate thumbnail strip so their images remain visible and are not repeated.
+  Discord limits now include 10 embeds and 25 fields per embed.
 - International News and Politics and Economics now follow a policy split:
   elections, diplomacy, sanctions, government/EU decisions, rates, inflation and
   trade route to Politics and Economics; International keeps conflict,

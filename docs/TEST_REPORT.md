@@ -114,6 +114,20 @@ the unchanged two-video strip; every category occupies whole two-tile rows, and
 the payload stays within Discord's field, embed and text limits. No webhook was
 used for the change.
 
+## Phase 13 update (2026-11-28)
+
+The preferred layout is now one coloured embed per non-empty category, each with
+two-column inline tiles and blank third-slot spacers, followed by the unchanged
+two-video thumbnail strip. The shared grid and description-line embeds remain
+fallbacks for editions that exceed Discord's embed or text budget. New offline
+coverage checks per-category embed titles and colours, category ordering, and
+whole-row chunking of the shared-grid fallback; existing checks were updated for
+the new preferred layout. A full gate re-ran green in the dev image: `ruff check`,
+`ruff format --check`, `mypy src` and `pytest -q` (342 tests). A throwaway-DB
+preview of 2026-11-28 produced one message with 10 embeds — 8 titled category
+embeds plus 2 video cards — 20 tiles on whole rows, 5,950/6,000 embed text, and
+all Discord limits respected. No webhook was used for the change.
+
 ## Test groups
 
 | Group | What it proves |
@@ -125,7 +139,7 @@ used for the change.
 | `tests/unit/test_clustering.py` | URL, exact title, fuzzy and TF-IDF escalation, window, determinism |
 | `tests/unit/test_scoring.py` | formula, half-life, component bounds, rejection reasons |
 | `tests/unit/test_selection.py` | caps, history, diversity fallback, tie-breaks |
-| `tests/unit/test_discord_payloads.py` | escaping, links, 2,000/10/25/6,000 limits, one-message grid layout, two-column inline tiles with blank spacers, category row breaks, video thumbnail strip, compact descriptions, truncation, hashes |
+| `tests/unit/test_discord_payloads.py` | escaping, links, 2,000/10/25/6,000 limits, one-message per-category embeds with two-column tiles and blank spacers, shared-grid and description-line fallbacks, video thumbnail strip, compact descriptions, truncation, hashes |
 | `tests/unit/test_discord_client.py` | confirmed, 429, 5xx, 4xx, connect error, read timeout, redaction |
 | `tests/unit/test_schedule.py` | normal day, spring shift, autumn fold, instant dedupe, next slot |
 | `tests/integration/test_collection.py` | persistence, source health, run record, failure isolation |

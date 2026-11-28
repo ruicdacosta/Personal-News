@@ -20,6 +20,7 @@ from daily_intelligence.publishers.discord import (
     DigestStory,
     _embed_text_length,
     _try_category_build,
+    _try_grid_build,
     build_digest_messages,
     compact_description,
     escape_markdown,
@@ -128,6 +129,7 @@ def test_edition_is_exactly_one_message_with_grid_tiles() -> None:
 
     embeds = message.payload["embeds"]
     assert len(embeds) == 1
+    assert embeds[0]["title"] == "International News"
     assert embeds[0]["color"] == 0x3498DB
     fields = embeds[0]["fields"]
     assert len(fields) == 3  # two tiles plus the blank third slot of the row
@@ -165,23 +167,27 @@ def test_grid_tiles_render_as_two_columns_with_blank_padding() -> None:
     ]
 
 
-def test_new_category_starts_on_a_fresh_row() -> None:
+def test_each_category_gets_its_own_embed_and_row() -> None:
     categories = (
         _category(3, id="international", name="International News", order=0),
         _category(2, id="energy", name="Energy and Sustainability", order=1, color="#2ECC71"),
     )
-    fields = _messages(categories)[0].payload["embeds"][0]["fields"]
-    names = [str(field["name"]) for field in fields]
+    embeds = _messages(categories)[0].payload["embeds"]
 
-    assert names[0].startswith("INTL · ")
-    assert names[6].startswith("ENERGY · ")  # first slot of a new row
-    assert [index for index, name in enumerate(names) if name == BLANK_FIELD_MARKER] == [
-        2,
-        4,
-        5,
-        8,
+    assert len(embeds) == 2
+    assert [embed["title"] for embed in embeds] == [
+        "International News",
+        "Energy and Sustainability",
     ]
-    assert str(_tiles(fields)[3]["name"]).startswith("ENERGY · ")
+    assert [embed["color"] for embed in embeds] == [0x3498DB, 0x2ECC71]
+
+    for embed in embeds:
+        fields = embed["fields"]
+        assert all(field["inline"] is True for field in fields)
+        assert [
+            index for index, field in enumerate(fields) if field["name"] == BLANK_FIELD_MARKER
+        ] == [2]
+        assert str(fields[0]["name"]).startswith("INTL · " if embed is embeds[0] else "ENERGY · ")
 
 
 def test_single_message_keeps_categories_in_order() -> None:
@@ -192,9 +198,11 @@ def test_single_message_keeps_categories_in_order() -> None:
     messages = _messages(categories)
     assert len(messages) == 1
     embeds = messages[0].payload["embeds"]
-    assert len(embeds) == 1
-    assert embeds[0]["color"] == 0x3498DB
-    names = [str(field["name"]) for field in _tiles(embeds[0]["fields"])]
+    assert [embed["title"] for embed in embeds] == [
+        "International News",
+        "Energy and Sustainability",
+    ]
+    names = [str(field["name"]) for embed in embeds for field in _tiles(embed["fields"])]
     assert [name.split(" · ")[0] for name in names] == ["INTL", "ENERGY"]
 
 
@@ -308,8 +316,8 @@ def test_video_stories_are_not_duplicated_as_grid_tiles() -> None:
     assert rendered.count("Video number 1") == 1
 
 
-def test_large_edition_uses_multiple_grid_embeds() -> None:
-    categories = tuple(
+def _large_categories() -> tuple[DigestCategory, ...]:
+    return tuple(
         _category(
             4,
             id=f"category-{index}",
@@ -329,25 +337,44 @@ def test_large_edition_uses_multiple_grid_embeds() -> None:
         )
         for index in range(8)
     )
-    messages = _messages(categories)
+
+
+def test_large_edition_gives_each_category_an_embed() -> None:
+    messages = _messages(_large_categories())
 
     assert len(messages) == 1
     message = messages[0]
     assert len(message.payload["content"]) <= MAX_CONTENT_CHARS
     embeds = message.payload.get("embeds", [])
-    assert len(embeds) == 2
+    assert len(embeds) == 8
+    assert [embed["title"] for embed in embeds] == [f"Category {index}" for index in range(8)]
     assert sum(_embed_text(embed) for embed in embeds) <= MAX_EMBED_TEXT_CHARS
 
     fields = [field for embed in embeds for field in embed["fields"]]
     tiles = _tiles(fields)
     assert len(tiles) == 32
-    assert len(fields) == 48  # 32 tiles plus 16 blank spacers
-    assert [len(embed["fields"]) for embed in embeds] == [24, 24]
+    assert [len(embed["fields"]) for embed in embeds] == [6] * 8
     assert all(field["inline"] is True for field in fields)
     assert len(fields[0]["name"]) <= MAX_FIELD_NAME_CHARS
     assert len(fields[0]["value"]) <= MAX_FIELD_VALUE_CHARS
     assert "Story 0-0" in tiles[0]["name"]
     assert "Story 7-3" in tiles[-1]["name"]
+
+
+def test_shared_grid_fallback_chunks_on_whole_rows() -> None:
+    built = _try_grid_build(
+        EDITION,
+        _large_categories(),
+        style=_STORY_STYLES[-1],
+        footer_prefix="DI",
+        now=NOW,
+    )
+    assert built is not None
+    embeds = list(built.embeds)
+    assert [len(embed["fields"]) for embed in embeds] == [24, 24]
+    fields = [field for embed in embeds for field in embed["fields"]]
+    assert len(_tiles(fields)) == 32
+    assert len(fields) == 48  # 32 tiles plus 16 blank spacers
 
 
 def test_category_fallback_keeps_every_category() -> None:

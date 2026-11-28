@@ -28,19 +28,21 @@ is not delivery history.
 ## Payloads
 
 One message carries the whole edition. The header (`# News — <local date>`) lives
-in the message content. The preferred layout is an inline field grid: one story per
-tile, two tiles per row on desktop. Invisible blank fields fill Discord's third
-inline slot and pad the end of a short category, so each new theme begins on a
-fresh row instead of sharing one with the previous theme. Shipped per-category caps
-are even (two or four stories), so every theme fills whole rows without a gap. Each
-tile carries a short category tag, clickable headline, compact (thirty-word)
-description with source and age, and an absolute timestamp. YouTube stories use a small strip of thumbnail
-cards instead of tiles and are never duplicated. When the edition does not fit the 25-field or
-6,000-character embed-text budget, the builder first tries shorter styles and then
-falls back to one embed per non-empty category (a category may split into
-continuation embeds with a `(cont.)` suffix when a single description would exceed
-the embed description limit), with the earliest categories overflowing into the
-message content rather than becoming extra notifications. Every non-empty category
+in the message content. The preferred layout is one coloured embed per non-empty
+category, each holding an inline field grid: one story per tile, two tiles per row
+on desktop. Invisible blank fields fill Discord's third inline slot, so the tiles
+read as pairs; each category is already visually separate because it owns an embed.
+Shipped per-category caps are even (two or four stories), so every theme fills
+whole rows without a gap. Each tile carries a short category tag, clickable
+headline, compact (thirty-word) description with source and age, and an absolute
+timestamp. YouTube stories use a small strip of thumbnail cards after the category
+embeds and are never duplicated. When the edition does not fit the 10-embed,
+25-field-per-embed or 6,000-character embed-text budget, the builder first tries
+shorter styles, then a shared two-column grid, then one embed per category with
+description lines (a category may split into continuation embeds with a `(cont.)`
+suffix when a single description would exceed the embed description limit), with
+the earliest categories overflowing into the message content rather than becoming
+extra notifications. Every non-empty category
 keeps its own embed section, even in fallback layouts. Age labels are measured from
 the edition preparation time, except for a backdated edition whose newest selected
 article was published later — there the newest publication time is used so ages

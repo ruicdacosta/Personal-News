@@ -20,28 +20,29 @@ no AI API.
   and novelty — every component recorded and explainable.
 - Freezes one immutable edition per day, with a durable delivery outbox.
 - Sends exactly one Discord message per edition: a short `# News — date` header,
-  plus a two-column grid of story tiles (one story per tile), with a thumbnail
-  strip for videos or one embed per category as the final fallback. Blank inline
-  fields pad each row and every category starts on a new line. Each story is
-  summarised in about thirty words. With local preview and explicit reconciliation.
+  then one coloured embed per category with two-column story tiles (one story per
+  tile) and a separate thumbnail strip for videos. Blank inline fields pad each
+  row. Each story is summarised in about thirty words. With local preview and
+  explicit reconciliation.
 - Deletes its own digest messages older than seven days through a daily cleanup
   job, with a `--dry-run`/`--confirm` manual command.
 
 ## Digest format
 
 The notification is deliberately compact. A single message carries a short header
-and the stories as inline tiles in a two-column grid (one story per tile; two per
-row on desktop). Invisible blank fields fill Discord's third inline slot and pad
-the end of a short category, so each new theme starts on its own line instead of
-sharing one with the previous theme. Each tile shows a category tag, a clickable
-headline, a compact summary, the source, age and an absolute timestamp. Shipped
-per-category caps are even (two or four stories), so each theme fills whole rows.
-The two YouTube stories use a small thumbnail strip after the grid so their `hqdefault`
-images survive; they are never duplicated as tiles. Very large editions shorten metadata first,
-then fall back to one coloured embed per category with continuation lines
-overflowing into the message content — every non-empty category still gets its own
-section. A very small note at the end reports source health
-(`DI · N healthy · M failed`).
+and one coloured embed per category. Inside each embed the stories are inline
+tiles in a two-column grid (one story per tile; two per row on desktop); invisible
+blank fields fill Discord's third inline slot so the tiles read as pairs. Because
+each category owns an embed, no theme shares a line with the previous one. Each
+tile shows a category tag, a clickable headline, a compact summary, the source,
+age and an absolute timestamp. Shipped per-category caps are even (two or four
+stories), so every theme fills whole rows. The two YouTube stories use a small
+thumbnail strip after the category embeds so their `hqdefault` images survive;
+they are never duplicated as tiles. Very large editions shorten metadata first,
+then fall back to a shared two-column grid and finally to one embed per category
+with continuation lines overflowing into the message content — every non-empty
+category still gets its own section. A very small note at the end reports source
+health (`DI · N healthy · M failed`).
 
 ```
 # News — 2026-11-28
