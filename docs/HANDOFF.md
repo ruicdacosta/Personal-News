@@ -42,7 +42,8 @@ keys with **Allow write access**, then:
 
 ```bash
 cd Personal-News
-git push -u github-personalnews feat/daily-intelligence-mvp
+git remote add personalnews github-personalnews:ruicdacosta/Personal-News.git
+git push -u personalnews feat/daily-intelligence-mvp
 ```
 
 Do not force-push, merge to `main` or tag a release without deciding to.
