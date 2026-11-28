@@ -7,10 +7,11 @@ separate and injectable, so tests never touch the network.
 One edition is one Discord message. The header lives in the message content and
 each non-empty category becomes an embed, so a single notification still keeps
 the category colours and structure. Story lines carry a compact description
-(first ten words by default), the source and, when space allows, alternate
-reports. If the edition is too large for Discord's hard limits, the builder
-progressively shortens descriptions and metadata instead of splitting the
-notification into several messages.
+(thirty words by default), the source and, when space allows, alternate reports.
+If the edition is too large for Discord's hard limits, the builder progressively
+shortens descriptions and metadata instead of splitting the notification into
+several messages. Every non-empty category keeps its own embed section in the
+fallback layout, so no category is reduced to plain text while others get a card.
 
 Discord limits enforced here (per message): 2,000 characters of content, 10
 embeds and 6,000 characters of embed text. Every payload sets
@@ -24,7 +25,7 @@ import json
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 import httpx
 
@@ -103,16 +104,19 @@ class _StoryStyle:
     title_chars: int
 
 
-# Tried in order until the whole edition fits one message. Descriptions survive
-# longer than age and alternate links because they are the compact summary the
-# digest is for.
+# Tried in order until the whole edition fits one message. Alternate links and
+# description words are trimmed first; source and age survive nearly to the end
+# because they tell the reader what a bare headline is and how old it is.
 _STORY_STYLES: tuple[_StoryStyle, ...] = (
     _StoryStyle(30, True, True, True, MAX_STORY_TITLE_CHARS),
-    _StoryStyle(30, True, True, False, MAX_STORY_TITLE_CHARS),
-    _StoryStyle(30, True, False, False, MAX_STORY_TITLE_CHARS),
-    _StoryStyle(20, True, False, False, 120),
-    _StoryStyle(12, False, False, False, 120),
-    _StoryStyle(0, False, False, False, 100),
+    _StoryStyle(30, True, False, True, MAX_STORY_TITLE_CHARS),
+    _StoryStyle(20, True, False, True, MAX_STORY_TITLE_CHARS),
+    _StoryStyle(12, True, False, True, 120),
+    _StoryStyle(8, True, False, True, 100),
+    _StoryStyle(4, True, False, True, 100),
+    _StoryStyle(0, True, False, True, 100),
+    _StoryStyle(0, True, False, True, 80),
+    _StoryStyle(0, False, False, True, 80),
     _StoryStyle(0, False, False, False, 60),
     _StoryStyle(0, False, False, False, 40),
 )
@@ -131,6 +135,15 @@ class SendResult:
     discord_message_id: str | None = None
     retry_after_seconds: float | None = None
     error_class: str | None = None
+    error_message: str | None = None
+
+
+@dataclass(frozen=True)
+class DeleteResult:
+    """Outcome of deleting one message previously created by this webhook."""
+
+    outcome: DeliveryOutcome
+    status_code: int | None = None
     error_message: str | None = None
 
 
@@ -447,10 +460,12 @@ def _try_build(
     embed_count = 0
     total_text = 0
     overflow: list[tuple[DigestCategory, list[str]]] = []
-    blocked = False
+    embedded_ids: set[str] = set()
 
-    # Fallback layout: one embed per category, with the rest overflowing into
-    # the message content when the aggregate embed text budget is exceeded.
+    # Fallback layout: one embed per non-empty category. Continuation chunks
+    # overflow into the message content, but the category's own section is
+    # never sacrificed while other categories get embeds. If even the first
+    # chunk cannot fit, try a shorter style instead of degrading the layout.
     ordered = sorted(categories, key=lambda item: item.order)
     for category in reversed(ordered):
         if not category.stories:
@@ -458,32 +473,30 @@ def _try_build(
         lines = [_story_line(story, style, now) for story in category.stories]
         if not lines:
             continue
-        if blocked:
-            overflow.append((category, lines))
-            continue
         group: list[dict[str, Any]] = []
         chunks = _chunk_lines(category, lines)
         for index, (title, chunk) in enumerate(chunks):
             embed = _category_embed(category, title, chunk)
             updated = _add_embed(embed_count, total_text, embed)
             if updated is None:
-                blocked = True
+                if index == 0:
+                    return None
                 overflow.append((category, chunk))
-                for _, rest in chunks[index + 1 :]:
-                    overflow.append((category, rest))
-                break
+                continue
             embed_count += 1
             total_text = updated
             group.append(embed)
-        if group:
-            embed_groups.append(group)
+            embedded_ids.add(category.id)
+        if not group:
+            return None
+        embed_groups.append(group)
 
     embeds = [embed for group in reversed(embed_groups) for embed in group]
     overflow.reverse()
 
     seen_overflow: set[str] = set()
     for category, lines in overflow:
-        if category.id in seen_overflow:
+        if category.id in embedded_ids or category.id in seen_overflow:
             header = f"**{escape_markdown(category.name)} (cont.)**"
         else:
             header = f"**{escape_markdown(category.name)}**"
@@ -512,8 +525,9 @@ def build_digest_messages(
     """Build the whole edition as exactly one Discord message.
 
     One embed per story ("square") is preferred; the builder falls back to
-    per-category blocks when the edition does not fit the embed budget. The
-    source-health note is attached to the last embed footer.
+    per-category blocks when the edition does not fit the embed budget, keeping
+    one embed per non-empty category. The source-health note is attached to the
+    last embed footer.
     """
     for style in _STORY_STYLES:
         built = _try_build(
@@ -689,6 +703,49 @@ class DiscordWebhook:
             status_code=status,
             error_class="UnexpectedStatus",
             error_message=f"unexpected status {status}",
+        )
+
+    def delete(self, message_id: str) -> DeleteResult:
+        """Delete one message previously created by this webhook.
+
+        Discord lets a webhook delete its own messages with
+        ``DELETE /webhooks/<id>/<token>/messages/<message_id>``. A 404 means the
+        message is already gone, which satisfies cleanup and avoids retrying it
+        forever, so it is reported as ``confirmed``.
+        """
+        if not message_id or any(char in message_id for char in "/?#"):
+            return DeleteResult("failed", error_message="invalid Discord message id")
+        url = f"{self._url.rstrip('/')}/messages/{quote(message_id, safe='')}"
+        try:
+            response = self._client.delete(url)
+        except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout):
+            return DeleteResult(
+                "retryable", error_message="connection failed before the request was sent"
+            )
+        except httpx.HTTPError:
+            return DeleteResult(
+                "ambiguous", error_message="deletion state unknown after transmission"
+            )
+
+        status = response.status_code
+        if 200 <= status < 300 or status == 404:
+            return DeleteResult("confirmed", status_code=status)
+        if status == 429:
+            return DeleteResult("retryable", status_code=status, error_message="Discord rate limit")
+        if status in {500, 502, 503, 504}:
+            return DeleteResult(
+                "ambiguous",
+                status_code=status,
+                error_message=f"uncertain server response {status}",
+            )
+        if 500 <= status < 600:
+            return DeleteResult(
+                "retryable", status_code=status, error_message=f"server response {status}"
+            )
+        return DeleteResult(
+            "failed",
+            status_code=status,
+            error_message=f"Discord rejected the deletion with status {status}",
         )
 
     def close(self) -> None:

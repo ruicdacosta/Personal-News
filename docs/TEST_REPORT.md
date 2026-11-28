@@ -60,6 +60,19 @@ source-health note, and a `source_only` Video Picks category that keeps only the
 latest video of each channel; the inverted diversity fallback that re-added
 same-source videos was fixed.
 
+## Phase 9 update (2026-11-28)
+
+A second round of refinements kept the full gate green: `ruff check`,
+`ruff format --check`, `mypy src` and `pytest` (335 tests, no live network, no real
+webhook). `validate-feeds --live` reported all 44 enabled sources healthy after
+the PT curation, robotics expansion and `nature` replacement. New offline coverage
+includes webhook message deletion (endpoint, 404, 429, invalid id), a backdated
+edition age-label regression, cleanup dry-run/success/failure in the delivery
+state machine, the guaranteed per-category fallback embeds, and exclusion of
+disabled sources from new edition candidates. The final throwaway-DB preview of
+2026-11-25 rendered one message, 19-char header, one embed per non-empty category,
+meaningful age labels and no articles from removed feeds.
+
 ## Test groups
 
 | Group | What it proves |
@@ -119,7 +132,7 @@ The maintenance smoke on a throwaway database produced:
 | Real Discord delivery | prohibited by the development rules; mock transport only |
 | Live feed fetch | prohibited in the test suite; inventory was verified manually on 2026-11-25 |
 | Deployment to the owner's server | explicitly out of scope |
-| Push to GitHub | blocked until the owner adds the write-enabled deploy key |
+| Push to GitHub | verified manually to the `personalnews` remote on `feat/daily-intelligence-mvp` (not a test-suite action) |
 | License | owner decision pending |
 | Long-running 24/7 soak | not performed in this session |
 

@@ -51,6 +51,8 @@ publication:
     retry_max_seconds: 60
     message_delay_seconds: 1
     footer_prefix: DI
+    # Delete this webhook's own digest messages after this many days.
+    message_retention_days: 7
 
 collection:
   max_workers: 4

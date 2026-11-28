@@ -150,6 +150,22 @@ def test_processing_is_deterministic(
     ]
 
 
+def test_candidate_articles_excludes_disabled_sources(
+    configuration: Configuration,
+    database: Database,
+    frozen_clock: FrozenClock,
+) -> None:
+    repository, ids = _seed(configuration, database)
+    by_id = configuration.source_by_id()
+    # Simulate removing a feed from the inventory: sync_sources disables it but
+    # keeps its rows for history and immutable editions.
+    repository.sync_sources((by_id["bbc_world"], by_id["guardian_world"]))
+
+    articles = repository.candidate_articles(since=NOW - timedelta(days=7), limit=10)
+
+    assert ids["NASA satellite reaches lunar orbit"] not in {article.id for article in articles}
+
+
 def test_history_suppresses_a_story(
     configuration: Configuration,
     database: Database,

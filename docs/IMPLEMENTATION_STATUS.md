@@ -33,7 +33,7 @@ is recorded below.
 | Build/test runtime | `python:3.12-slim` via Docker (amd64 + arm64 published) |
 | Git | 2.53.0 |
 | Target repo | `ruicdacosta/Personal-News`, public, default branch `main` |
-| Remote write access | deploy key `~/.ssh/personal_news_deploy`, pending owner addition |
+| Remote write access | deploy key `~/.ssh/personal_news_deploy`, configured; pushes go to the `personalnews` remote on `feat/daily-intelligence-mvp` |
 
 ## Decision log
 
@@ -51,7 +51,7 @@ is recorded below.
 | D10 | Category↔source association lives only on the source | one source of truth, no duplicated lists to drift; `Configuration.sources_for_category()` derives the reverse map | yes |
 | D11 | Category config cannot exceed the global per-category cap | avoids silently clamping an operator's explicit number | yes |
 | D12 | Two lock files: `requirements.lock`, `requirements-dev.lock` | keeps pytest/ruff/mypy out of the runtime image while CI installs exactly what was tested | yes |
-| D13 | RSS 1.0 `dc:date` is treated as an updated timestamp, and normalisation falls back to it when no publication date exists | matches how `feedparser` exposes RDF and keeps `dw_world`/`nature` articles dateable without guessing | yes |
+| D13 | RSS 1.0 `dc:date` is treated as an updated timestamp, and normalisation falls back to it when no publication date exists | matches how `feedparser` exposes RDF and keeps `dw_world`/`science_org_news` articles dateable without guessing | yes |
 | D14 | `is_update` reflects content changes only; a GUID-only change is provenance metadata | avoids flagging an unchanged story as a revision in the edition | yes |
 | D15 | Classification relevance is `0.55*prior + 0.45*keyword_score`, with `keyword_score = min(1, weighted_hits/2.5)` | gives feed associations a strong baseline while requiring real phrase evidence for cross-category placement; constants are documented and tested | yes |
 | D16 | Novelty compares `first_seen_at` with the latest collection run start | grounded in stored state rather than a magic "recent" window; deterministic and explainable | yes |
@@ -75,6 +75,14 @@ is recorded below.
 | D34 | YouTube channels live in a dedicated `video_picks` category, last in display order | “Le Dessous des Cartes” is geopolitical and “Razão Automóvel” is automotive, so neither maps cleanly onto an existing category | yes |
 | D35 | `video_picks` is `source_only` and keeps the latest eligible video per source; the diversity fallback never re-adds a source already at its per-source cap | the owner asked for just the last video of each channel; the inverted fallback was adding duplicate videos from the same channel | yes |
 | D36 | The digest header is only `# News — <date>`; source health moves to a small trailing note (`DI · N healthy · M failed`) | keeps the notification headline clean while retaining the at-a-glance health signal | yes |
+| D37 | Fallback layout gives every non-empty category its own embed; if the first chunk cannot fit, try a shorter style instead of demoting a category to plain text | the owner asked for a clean single notification with each category visibly sectioned, not a wall of bold text | yes |
+| D38 | Age labels use the newest selected publication time as their reference when an edition was prepared before some of its articles were published | backdated/catch-up editions otherwise showed a misleading `1 min` after negative ages were clamped | yes |
+| D39 | Portuguese News is PT-only: `cnn_portugal` added; `the_portugal_news` and `portugal_resident` removed | the owner asked for RTP, Observador, Público, ECO, Dinheiro Vivo and CNN Portugal; the two English feeds dilute the Portuguese section | yes |
+| D40 | International vs Politics follows a policy split: government, elections, diplomacy, EU decisions, rates, inflation and trade go to Politics; International keeps conflict, humanitarian, society and culture | the two categories overlapped heavily; world feeds are associated with both so policy stories can score in Politics | yes |
+| D41 | Robotics gains two feeds and a wider EN/PT autonomy vocabulary | the owner asked for more feeds and broader keywords; no story cap or priority change was requested | yes |
+| D42 | Webhook deletion is opt-in: a daily `discord-cleanup` job deletes this webhook's confirmed messages older than seven days (404 = already gone), and a manual `cleanup-messages` requires `--dry-run` or `--confirm` | the owner asked for automatic weekly cleanup; webhooks can delete only their own messages, so other content is never touched | yes |
+| D43 | `candidate_articles()` excludes disabled sources | a removed feed must stop contributing to new editions; history and immutable edition snapshots keep their rows | yes |
+| D44 | `nature` replaced by `science_org_news` | Nature serves an HTML challenge/CSP document to the container, which the safe XML parser rejects | yes |
 
 ## Verification evidence
 
@@ -136,6 +144,10 @@ is recorded below.
 | 2026-11-28 | handoff | `docs/HANDOFF.md` | state, owner actions, verification snapshot, limitations and repository map recorded |
 | 2026-11-28 | single-message digest | `pytest tests/unit/test_discord_payloads.py`, live `preview --date 2026-11-28` | one message, content 950 chars, 6 embeds, 5,933 embed text, 25 stories |
 | 2026-11-28 | source re-validation | `validate-feeds --live` | 43 enabled sources, all ok, 0 failed |
+| 2026-11-28 | source curation validation | `validate-feeds --live` | 44 enabled sources, all ok, 0 failed after PT/robotics changes and `nature` replacement |
+| 2026-11-28 | final gate | `ruff check`, `ruff format --check`, `mypy src`, `pytest -q` | all checks passed; 71 files formatted; 38 source files typed; 335 tests pass |
+| 2026-11-28 | fallback/age/PT preview | `preview --date 2026-11-25 --json` on throwaway DB | one message, 19-char header, 8 embed sections (all non-empty categories), age labels present, zero The Portugal News stories |
+| 2026-11-28 | disabled-source regression | `pytest tests/integration/test_processing.py` | articles from disabled sources excluded from new candidates |
 
 | 2026-11-25 | dev image | `docker build --target dev -t daily-intelligence-dev .` | built |
 | 2026-11-25 | runtime image | `docker build --target runtime -t daily-intelligence:0.1.0 .` | built |
@@ -153,6 +165,6 @@ is recorded below.
 
 ## Blockers
 
-- Push to GitHub is blocked until the owner adds
-  `~/.ssh/personal_news_deploy.pub` as a write-enabled deploy key. Local commits
-  continue regardless.
+- None. Commits are pushed to the `personalnews` remote on
+  `feat/daily-intelligence-mvp`; merging to `main`, tagging and deployment remain
+  out of scope without explicit authorization.

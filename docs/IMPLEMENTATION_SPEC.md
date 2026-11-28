@@ -181,15 +181,18 @@ One message per edition: a short header (`# News — <local date>`) in the messa
 content, then one embed "square" per story (category colour, thumbnail when the
 link is a YouTube video, clickable headline, compact description, source, age,
 timestamp). When the edition cannot fit Discord's 10-embed budget, the builder
-falls back to one coloured embed per non-empty category, with the earliest
-categories overflowing into the message content instead of adding notifications.
-A very small note at the end (`DI · N healthy · M failed`) reports source health.
+falls back to one coloured embed per non-empty category, with continuation lines
+overflowing into the message content instead of adding notifications. Every
+non-empty category keeps its own embed section. A very small note at the end
+(`DI · N healthy · M failed`) reports source health.
 
 Header: local date only; counts, edition ID, per-source health and degraded
 notice were removed from the headline. Each story: clickable headline (compact,
 thirty words by default), source, age, preprint marker where relevant, alternate
 source links when space allows. The compact description heuristic truncates to
-thirty words.
+thirty words. Ages are measured from the edition preparation time, except for a
+backdated edition whose newest selected article was published later — there the
+newest publication time is the reference so ages stay meaningful and non-negative.
 
 Limits enforced: 2,000 characters per message content, 10 embeds per message,
 6,000 characters of embed text per message, plus per-field limits. URLs are
@@ -197,13 +200,21 @@ validated, Markdown escaped, `allowed_mentions: {"parse": []}` always set,
 `wait=true` used to capture message IDs. Webhook URLs never appear in logs.
 
 **Delivery semantics.** Durable outbox with immutable payloads keyed by edition
-and message index. States: `pending → sending → confirmed`, with `retryable`,
-`failed`, `ambiguous`, `skipped`. `sending` is persisted before the HTTP call. A
+and message index. States: `pending → sending → confirmed → deleted`, with
+`retryable`, `failed`, `ambiguous`, `skipped`. `sending` is persisted before the HTTP call. A
 timeout after transmission, an uncertain 5xx, a lost response or a crash during
 send are **ambiguous** and are never auto-resent. Retries are bounded with
 exponential backoff and jitter, honour `Retry-After`, and stop before the
 deadline. Exactly-once delivery is impossible with Discord webhooks and is not
 claimed. Operator reconciliation (`reconcile-delivery`) records audit state.
+
+**Message retention.** A webhook can delete only its own messages. Confirmed
+digest messages older than `publication.discord.message_retention_days` (default 7)
+are deleted through `DELETE /webhooks/<id>/<token>/messages/<message_id>` by a
+daily `discord-cleanup` job and by the manual `cleanup-messages` command (which
+requires `--dry-run` or `--confirm`). A 404 counts as confirmed; successful
+deletions become `deleted` in the outbox, failed ones stay `confirmed` for a later
+pass. No other Discord content is touched.
 
 ## 11. CLI
 
@@ -223,6 +234,7 @@ python -m daily_intelligence show-edition YYYY-MM-DD
 python -m daily_intelligence reconcile-delivery MESSAGE_ID --status STATUS
 python -m daily_intelligence backup
 python -m daily_intelligence cleanup [--dry-run]
+python -m daily_intelligence cleanup-messages [--dry-run|--confirm]
 python -m daily_intelligence restore BACKUP_PATH --confirm
 python -m daily_intelligence --version
 ```

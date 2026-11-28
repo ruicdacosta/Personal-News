@@ -406,3 +406,75 @@ def test_test_webhook_requires_a_test_secret(
             confirm=True,
             transport=httpx.MockTransport(lambda request: _ok()),
         )
+
+
+def _published_message(
+    config: Configuration,
+    repository: Repository,
+    clock: FrozenClock,
+) -> dict[str, object]:
+    edition = _prepare(config, repository, clock)
+    handler, _ = _recorder([_ok()])
+    _service(config, repository, handler, clock).publish_edition(EDITION_DATE, confirm=True)
+    return repository.outbox(str(edition["id"]))[0]
+
+
+def test_cleanup_messages_deletes_old_confirmed_messages(
+    configuration: Configuration,
+    database: Database,
+    frozen_clock: FrozenClock,
+) -> None:
+    config = armed_configuration(configuration)
+    repository, _ = seed(config, database)
+    message = _published_message(config, repository, frozen_clock)
+    frozen_clock.advance(days=8)
+    handler, requests = _recorder([httpx.Response(204)])
+
+    report = _service(config, repository, handler, frozen_clock).cleanup_messages(confirm=True)
+
+    assert report.eligible == 1
+    assert report.deleted == 1
+    assert report.failed == 0
+    assert len(requests) == 1
+    assert requests[0].method == "DELETE"
+    assert requests[0].url.path.endswith("/messages/discord-0")
+    assert repository.message_by_id(str(message["id"]))["state"] == "deleted"
+
+
+def test_cleanup_messages_dry_run_never_deletes(
+    configuration: Configuration,
+    database: Database,
+    frozen_clock: FrozenClock,
+) -> None:
+    config = armed_configuration(configuration)
+    repository, _ = seed(config, database)
+    message = _published_message(config, repository, frozen_clock)
+    frozen_clock.advance(days=8)
+    handler, requests = _recorder([])
+
+    report = _service(config, repository, handler, frozen_clock).cleanup_messages(dry_run=True)
+
+    assert report.eligible == 1
+    assert report.deleted == 0
+    assert report.skipped == 1
+    assert requests == []
+    assert repository.message_by_id(str(message["id"]))["state"] == "confirmed"
+
+
+def test_cleanup_messages_keeps_confirmed_state_when_deletion_fails(
+    configuration: Configuration,
+    database: Database,
+    frozen_clock: FrozenClock,
+) -> None:
+    config = armed_configuration(configuration)
+    repository, _ = seed(config, database)
+    message = _published_message(config, repository, frozen_clock)
+    frozen_clock.advance(days=8)
+    handler, _ = _recorder([httpx.Response(500)])
+
+    report = _service(config, repository, handler, frozen_clock).cleanup_messages(confirm=True)
+
+    assert report.eligible == 1
+    assert report.deleted == 0
+    assert report.failed == 1
+    assert repository.message_by_id(str(message["id"]))["state"] == "confirmed"

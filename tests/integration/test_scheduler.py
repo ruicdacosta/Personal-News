@@ -338,6 +338,7 @@ def test_build_scheduler_registers_wall_clock_jobs(
         "deadline",
         "heartbeat",
         "maintenance",
+        "discord-cleanup",
     }
 
 

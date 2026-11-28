@@ -109,14 +109,34 @@ docker compose run --rm daily-intelligence reconcile-delivery MESSAGE_ID --statu
 `healthcheck` reports the number of ambiguous messages. `show-edition` shows the
 edition state and message states.
 
+## Automatic message cleanup
+
+The webhook can delete only messages it created. A daily job (`discord-cleanup`,
+03:45 Lisbon time) deletes this webhook's confirmed digest messages older than
+`publication.discord.message_retention_days` (default 7). Each deletion is
+recorded locally as `deleted`; a 404 means the message was already removed and is
+treated as success. Nothing else in the channel is touched.
+
+```bash
+# See what would be deleted, without deleting anything.
+docker compose run --rm daily-intelligence cleanup-messages --dry-run
+
+# Actually delete the eligible messages.
+docker compose run --rm daily-intelligence cleanup-messages --confirm
+```
+
+Either `--dry-run` or `--confirm` is required. The scheduled job never deletes
+anything when publication is unarmed or no production webhook resolves.
+
 ## Message layout
 
 - Header: `# News — <local date>` only; the counts, edition ID and verbose source
-  line were removed. A small note at the end reads `DI · 43 healthy · 0 failed`.
+  line were removed. A small note at the end reads `DI · N healthy · M failed`.
 - One message per edition. Preferred layout: one coloured embed "square" per
   story, with a YouTube thumbnail for video links. When the edition exceeds the
   10-embed budget, the builder falls back to one embed per non-empty category,
-  with the earliest categories overflowing into the message content.
+  with continuation lines overflowing into the message content. Every non-empty
+  category keeps its own embed section.
 - Each story: clickable headline, source, age, compact thirty-word description,
   preprint marker where relevant, and alternate-source links when the message fits.
 - Limits: 2,000 characters per message, 10 embeds per message, 6,000 characters of

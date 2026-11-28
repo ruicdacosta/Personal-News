@@ -21,17 +21,20 @@ no AI API.
 - Freezes one immutable edition per day, with a durable delivery outbox.
 - Sends exactly one Discord message per edition: a short `# News — date` header,
   plus one embed "square" per story (with colour, thumbnail and link), or one
-  embed per category when an edition is too large for the per-story layout. Each
-  story is summarised in about thirty words. With local preview and explicit
-  reconciliation.
+  embed per category when an edition is too large for the per-story layout. Every
+  non-empty category keeps its own section. Each story is summarised in about
+  thirty words. With local preview and explicit reconciliation.
+- Deletes its own digest messages older than seven days through a daily cleanup
+  job, with a `--dry-run`/`--confirm` manual command.
 
 ## Digest format
 
 The notification is deliberately compact. A single message carries a simple
 header and one embed "square" per story when the edition fits Discord's 10-embed
-limit; larger editions fall back to one coloured embed per category with the
-earliest categories overflowing into the message content. A very small note at
-the end reports source health (`DI · 43 healthy · 0 failed`).
+limit; larger editions fall back to one coloured embed per category with
+continuation lines overflowing into the message content — every non-empty category
+still gets its own section. A very small note at the end reports source health
+(`DI · N healthy · M failed`).
 
 ```
 # News — 2026-11-28
@@ -47,8 +50,15 @@ notification.
 
 ## Sources
 
-- 43 feed sources are configured; a live pass (`validate-feeds --live`) reported
-  all of them healthy after the fixes below.
+- 44 feed sources are configured; a live pass (`validate-feeds --live`) reported
+  all of them healthy after the changes below.
+- Portuguese News is PT-only (RTP, Observador, Público, ECO, Dinheiro Vivo and
+  CNN Portugal); the two English-language feeds were removed. Policy stories
+  (elections, diplomacy, rates, inflation, trade) route to Politics and Economics,
+  while International keeps conflict, humanitarian and society stories.
+- Robotics and Autonomous Systems gained two more feeds and a wider EN/PT
+  autonomy vocabulary. `nature` was replaced by `science_org_news` after it began
+  serving an HTML challenge to the container.
 - `windpowermonthly` and `space_com` previously failed because the configured
   endpoints redirected through plain HTTP, which the SSRF policy refuses. They now
   point at the final HTTPS RSS endpoints, and the latest collection reported zero

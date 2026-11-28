@@ -35,9 +35,14 @@ timestamp. When the edition does not fit the 10-embed or 6,000-character embed-t
 budget, the builder falls back to one embed per non-empty category (a category may
 split into continuation embeds with a `(cont.)` suffix when a single description
 would exceed the embed description limit), with the earliest categories overflowing
-into the message content rather than becoming extra notifications. A footer on the
-last embed — or a trailing content line when there are no embeds — carries the small
-source-health note (`DI · N healthy · M failed`).
+into the message content rather than becoming extra notifications. Every non-empty
+category keeps its own embed section, even in fallback layouts; a category is never
+reduced to plain-text overflow while others get embeds. Age labels are measured
+from the edition preparation time, except for a backdated edition whose newest
+selected article was published later — there the newest publication time is used
+so ages never go negative. A footer on the last embed — or a trailing content line
+when there are no embeds — carries the small source-health note
+(`DI · N healthy · M failed`).
 
 Enforced limits:
 
@@ -66,7 +71,7 @@ payloads.
 Message states:
 
 ```
-pending ──> sending ──> confirmed
+pending ──> sending ──> confirmed ──> deleted (retention cleanup)
               │
               ├──> retryable ──> sending (bounded retries)
               ├──> ambiguous  (never resent automatically)
@@ -131,6 +136,30 @@ a message was rejected and should be retried later.
 refuses a missing production webhook and refuses to repeat an edition that is
 already `published`. `test-webhook` only ever uses
 `publication.discord.test_webhook_env`; the production URL is never used.
+
+## Message retention
+
+Discord webhooks can delete only messages they created. The cleanup pass selects
+rows in state `confirmed` with a `sent_at` (or `created_at` fallback) older than
+`publication.discord.message_retention_days` (default 7), calls
+`DELETE /webhooks/<id>/<token>/messages/<message_id>` for each, and marks a
+successful deletion `deleted` in the outbox. A 404 is treated as confirmed (the
+message is already gone); a failed deletion leaves the row `confirmed` so a later
+pass retries it. No other Discord content is touched.
+
+```bash
+# Report what would be deleted, without deleting anything.
+python -m daily_intelligence cleanup-messages --dry-run
+
+# Actually delete the eligible messages.
+python -m daily_intelligence cleanup-messages --confirm
+```
+
+`cleanup-messages` refuses to run without `--dry-run` or `--confirm`. The
+scheduled `discord-cleanup` job runs at 03:45 Lisbon time under the `maintenance`
+lock; it requires a production webhook and skips silently when none is configured.
+Deletion outcomes are classified like sends: connect failures and `429` are
+retryable, uncertain `5xx` are ambiguous, and only success/404 marks `deleted`.
 
 ## Recovery
 

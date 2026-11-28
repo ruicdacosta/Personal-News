@@ -38,6 +38,7 @@ UTC.
 | deadline | 12:00 | mark still-unpublished editions `missed` |
 | heartbeat | every 60 s | update `scheduler.heartbeat` |
 | maintenance | 03:30 | retention cleanup and backup |
+| discord-cleanup | 03:45 | delete this webhook's digest messages older than retention |
 
 `collection_mode: wall_clock` requires `collection_interval_minutes` to divide
 1440. Use `collection_mode: elapsed` with an `IntervalTrigger` for intervals that
@@ -65,7 +66,7 @@ Each workflow takes a short-lived advisory lock:
 | collection | `<database_dir>/locks/collection.lock` | `collect`, scheduled collection |
 | preparation | `<database_dir>/locks/preparation.lock` | `preview`, scheduled prepare |
 | publication | `<database_dir>/locks/publication.lock` | `publish`, scheduled publish, deadline check |
-| maintenance | `<database_dir>/locks/maintenance.lock` | `backup`, `cleanup`, `restore`, scheduled maintenance |
+| maintenance | `<database_dir>/locks/maintenance.lock` | `backup`, `cleanup`, `cleanup-messages`, `restore`, scheduled maintenance and discord-cleanup |
 
 Locks are acquired for the duration of one operation, not for the scheduler's
 lifetime, so an operator can run `backup` between jobs. A second operation waits
@@ -92,6 +93,12 @@ daily-intelligence cleanup --dry-run   # report counts, delete nothing
 daily-intelligence cleanup             # apply retention
 daily-intelligence cleanup --json
 ```
+
+Webhook messages are a separate concern: `cleanup-messages` deletes only this
+webhook's own confirmed digest messages older than
+`publication.discord.message_retention_days` (default 7), leaving the local
+delivery rows as `deleted`. It runs daily at 03:45 and accepts `--dry-run` or
+`--confirm`. See `docs/DELIVERY.md`.
 
 ## Backup and restore
 
@@ -133,6 +140,7 @@ Operational state is persisted in SQLite, so it survives restarts:
 | `scheduler.last_publication_at` / `_state` | last delivery result |
 | `scheduler.last_deadline_at` | last missed-edition sweep |
 | `maintenance.last_cleanup_at` | last retention pass |
+| `scheduler.last_discord_cleanup_at` | last webhook-message deletion pass |
 | `maintenance.last_backup_at` / `_path` | last backup |
 | `maintenance.last_restore_at` / `_path` | last restore |
 

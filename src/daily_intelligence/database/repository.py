@@ -549,8 +549,11 @@ class Repository:
     def candidate_articles(self, *, since: datetime, limit: int) -> tuple[ArticleRecord, ...]:
         """Articles first seen since ``since``, one row per article.
 
-        When a story has several occurrences, the highest-weight source wins
-        (ties by source id), so scoring does not depend on insertion order.
+        When a story has several occurrences, the highest-weight *enabled*
+        source wins (ties by source id), so scoring does not depend on insertion
+        order. Disabled sources are excluded: a removed feed must stop feeding
+        new editions even though its rows stay in the database for history and
+        immutable edition snapshots.
         """
         bounded = max(1, min(int(limit), 5000))
         rows = (
@@ -570,7 +573,7 @@ class Repository:
                 FROM articles a
                 JOIN article_occurrences o ON o.article_id = a.id
                 JOIN sources s ON s.id = o.source_id
-                WHERE a.first_seen_at >= ?
+                WHERE a.first_seen_at >= ? AND s.enabled = 1
             )
             SELECT * FROM ranked WHERE rn = 1
             ORDER BY first_seen_at DESC, id
@@ -1181,6 +1184,24 @@ class Repository:
             SELECT id, edition_id, message_index, kind, state, attempt_count, last_error
             FROM delivery_messages WHERE state IN ('ambiguous', 'sending') ORDER BY created_at
             """
+            )
+            .fetchall()
+        )
+        return tuple(dict(row) for row in rows)
+
+    def confirmed_messages_before(self, cutoff: datetime) -> tuple[dict[str, Any], ...]:
+        """Confirmed webhook messages sent before ``cutoff``, oldest first."""
+        rows = (
+            self.db.connect()
+            .execute(
+                """
+                SELECT id, edition_id, message_index, discord_message_id, sent_at, created_at
+                FROM delivery_messages
+                WHERE state = 'confirmed' AND discord_message_id IS NOT NULL
+                  AND COALESCE(sent_at, created_at) < ?
+                ORDER BY COALESCE(sent_at, created_at), edition_id, message_index
+                """,
+                (format_utc(cutoff),),
             )
             .fetchall()
         )

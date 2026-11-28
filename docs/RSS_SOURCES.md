@@ -7,7 +7,7 @@ guarantee: publishers change, move and retire feeds without notice.
 - Verification date: **2026-11-28**
 - User-Agent used for every probe:
   `DailyIntelligence/0.1 (+https://github.com/ruicdacosta/Personal-News)`
-- Enabled sources: **43**
+- Enabled sources: **44**
 - Method: one `GET` per candidate with redirects followed, a 20 s timeout and an
   8 MB cap. A candidate counted as usable only when the response body was an
   actual RSS, Atom or RDF document (root element `<rss>`, `<feed>` or
@@ -20,25 +20,25 @@ operator runs it deliberately. They are not used by ranking or selection.
 
 A second live pass ran on **2026-11-28** after fixing the two redirected sources
 below; every enabled source answered with HTTP 200 and a usable document, and the
-two newly added YouTube channel feeds were verified at the same time. All
-sources reported in the table below are the endpoints currently shipped in
-`config/feeds.yaml`.
+two newly added YouTube channel feeds were verified at the same time. A third
+live pass on **2026-11-28** after the Portuguese/robotics source changes and the
+`nature` replacement also reported all enabled sources `ok`. All sources reported
+in the table below are the endpoints currently shipped in `config/feeds.yaml`.
 
 ## Verified endpoints
 
 | ID | Name | URL | Categories | Lang | Type | Weight | HTTP | Entries |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `bbc_world` | BBC News — World | <https://feeds.bbci.co.uk/news/world/rss.xml> | international | en | journalism | 0.85 | 200 | 32 |
-| `guardian_world` | The Guardian — World | <https://www.theguardian.com/world/rss> | international | en | journalism | 0.85 | 200 | 45 |
-| `aljazeera_all` | Al Jazeera — All News | <https://www.aljazeera.com/xml/rss/all.xml> | international | en | journalism | 0.75 | 200 | 25 |
-| `dw_world` | Deutsche Welle — World | <https://rss.dw.com/rdf/rss-en-world> | international | en | journalism | 0.80 | 200 | 12 |
-| `france24_en` | France 24 — English | <https://www.france24.com/en/rss> | international | en | journalism | 0.75 | 200 | 24 |
-| `euronews_news` | Euronews — News | <https://www.euronews.com/rss?level=theme&name=news> | international | en | journalism | 0.70 | 200 | 50 |
+| `bbc_world` | BBC News — World | <https://feeds.bbci.co.uk/news/world/rss.xml> | international, politics | en | journalism | 0.85 | 200 | 32 |
+| `guardian_world` | The Guardian — World | <https://www.theguardian.com/world/rss> | international, politics | en | journalism | 0.85 | 200 | 45 |
+| `aljazeera_all` | Al Jazeera — All News | <https://www.aljazeera.com/xml/rss/all.xml> | international, politics | en | journalism | 0.75 | 200 | 25 |
+| `dw_world` | Deutsche Welle — World | <https://rss.dw.com/rdf/rss-en-world> | international, politics | en | journalism | 0.80 | 200 | 12 |
+| `france24_en` | France 24 — English | <https://www.france24.com/en/rss> | international, politics | en | journalism | 0.75 | 200 | 24 |
+| `euronews_news` | Euronews — News | <https://www.euronews.com/rss?level=theme&name=news> | international, politics | en | journalism | 0.70 | 200 | 50 |
 | `rtp_noticias` | RTP Notícias | <https://www.rtp.pt/noticias/rss> | portugal | pt | journalism | 0.80 | 200 | 50 |
 | `publico` | Público | <https://feeds.feedburner.com/PublicoRSS> | portugal | pt | journalism | 0.80 | 200 | 10 |
 | `observador` | Observador | <https://observador.pt/feed/> | portugal | pt | journalism | 0.75 | 200 | 51 |
-| `the_portugal_news` | The Portugal News | <https://www.theportugalnews.com/rss> | portugal | en | journalism | 0.60 | 200 | 71 |
-| `portugal_resident` | Portugal Resident | <https://www.portugalresident.com/feed/> | portugal | en | journalism | 0.60 | 200 | 10 |
+| `cnn_portugal` | CNN Portugal | <https://cnnportugal.iol.pt/rss.xml> | portugal | pt | journalism | 0.80 | 200 | 50 |
 | `eco_sapo` | ECO — Economia Online | <https://eco.sapo.pt/feed/> | portugal, politics | pt | journalism | 0.70 | 200 | 22 |
 | `politico_eu` | Politico Europe | <https://www.politico.eu/feed/> | politics | en | journalism | 0.80 | 200 | 10 |
 | `euractiv` | Euractiv | <https://www.euractiv.com/feed/> | politics | en | journalism | 0.70 | 200 | 100 |
@@ -52,6 +52,8 @@ sources reported in the table below are the endpoints currently shipped in
 | `arxiv_cs_cv` | arXiv — Computer Vision (cs.CV) | <https://export.arxiv.org/rss/cs.CV> | ai | en | research | 0.80 | 200 | 0 |
 | `ieee_spectrum_robotics` | IEEE Spectrum — Robotics | <https://spectrum.ieee.org/feeds/topic/robotics.rss> | robotics | en | journalism | 0.85 | 200 | 30 |
 | `therobotreport` | The Robot Report | <https://www.therobotreport.com/feed/> | robotics | en | journalism | 0.70 | 200 | 15 |
+| `techcrunch_robotics` | TechCrunch — Robotics | <https://techcrunch.com/category/robotics/feed/> | robotics | en | journalism | 0.70 | 200 | 20 |
+| `robotics_automation_news` | Robotics & Automation News | <https://roboticsandautomationnews.com/feed/> | robotics | en | journalism | 0.65 | 200 | 15 |
 | `robohub` | Robohub | <https://robohub.org/feed/> | robotics | en | blog | 0.70 | 200 | 75 |
 | `ros_discourse` | ROS Discourse | <https://discourse.ros.org/latest.rss> | robotics | en | aggregator | 0.55 | 200 | 30 |
 | `arxiv_cs_ro` | arXiv — Robotics (cs.RO) | <https://export.arxiv.org/rss/cs.RO> | robotics | en | research | 0.85 | 200 | 158 |
@@ -60,7 +62,7 @@ sources reported in the table below are the endpoints currently shipped in
 | `carbonbrief` | Carbon Brief | <https://www.carbonbrief.org/feed/> | energy, scientific | en | journalism | 0.80 | 200 | 12 |
 | `cleantechnica` | CleanTechnica | <https://cleantechnica.com/feed/> | energy | en | blog | 0.60 | 200 | 45 |
 | `arxiv_eess_sy` | arXiv — Systems and Control (eess.SY) | <https://export.arxiv.org/rss/eess.SY> | energy, robotics | en | research | 0.80 | 200 | 0 |
-| `nature` | Nature | <https://www.nature.com/nature.rss> | scientific | en | journalism | 0.90 | 200 | 75 |
+| `science_org_news` | Science — News | <https://www.science.org/rss/news_current.xml> | scientific | en | journalism | 0.90 | 200 | 10 |
 | `phys_org` | Phys.org | <https://phys.org/rss-feed/> | scientific | en | aggregator | 0.70 | 200 | 30 |
 | `sciencedaily` | ScienceDaily | <https://www.sciencedaily.com/rss/all.xml> | scientific | en | aggregator | 0.65 | 200 | 60 |
 | `bbc_science` | BBC News — Science and Environment | <https://www.bbc.co.uk/news/science_and_environment/rss.xml> | scientific | en | journalism | 0.75 | 200 | 42 |
@@ -93,6 +95,8 @@ not added on the strength of a homepage or a guessed path.
 | Recharge | `403` | excluded |
 | OECD | `404` | excluded |
 | airborne-wind-europe.eu | DNS resolution failure | excluded |
+| Nature (all endpoints) | HTML challenge document, not a feed | excluded; replaced by `science_org_news` |
+| IEEE Spectrum — Automation (`feeds/topic/automation.rss`) | `404` | excluded |
 
 No candidate was added with a substituted URL or an inferred path. If a
 publisher later publishes a working endpoint, verify it live first and record the
@@ -103,9 +107,12 @@ new `http_status`, `entry_count` and `checked_at` in `config/feeds.yaml`.
 These are behaviours the collector already handles; they are recorded so a future
 change does not silently break a source.
 
-- **RSS 1.0 / RDF** (`dw_world`, `nature`): `feedparser` exposes `dc:date` as the
-  updated timestamp. The normaliser falls back to it when no publication date is
-  present, so the article still gets a stable date.
+- **RSS 1.0 / RDF** (`dw_world`, `science_org_news`): `feedparser` exposes
+  `dc:date` as the updated timestamp. The normaliser falls back to it when no
+  publication date is present, so the article still gets a stable date.
+- **Nature removed**: every Nature endpoint now serves a 3 KB HTML challenge
+  document (CSP + `DOCTYPE html`) to the container, which the safe XML parser
+  rejects. Replaced by `science_org_news`, a verified RDF feed.
 - **arXiv** (`arxiv_cs_cv`, `arxiv_cs_ro`, `arxiv_eess_sy`): valid feeds. `cs.CV`
   and `eess.SY` legitimately had zero entries at probe time; an empty feed is not
   an error. `cs.RO` is the highest-volume arXiv source.

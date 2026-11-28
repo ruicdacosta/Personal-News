@@ -81,6 +81,44 @@ def test_client_error_is_failed() -> None:
     assert result.status_code == 400
 
 
+def test_delete_calls_the_webhook_message_endpoint() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(204)
+
+    with _webhook(handler) as webhook:
+        result = webhook.delete("999888777")
+
+    assert result.outcome == "confirmed"
+    assert result.status_code == 204
+    assert len(seen) == 1
+    assert seen[0].method == "DELETE"
+    assert str(seen[0].url) == f"{URL}/messages/999888777"
+
+
+def test_delete_treats_404_as_already_gone() -> None:
+    with _webhook(lambda request: httpx.Response(404)) as webhook:
+        result = webhook.delete("999888777")
+    assert result.outcome == "confirmed"
+    assert result.status_code == 404
+
+
+def test_delete_rate_limit_is_retryable() -> None:
+    with _webhook(lambda request: httpx.Response(429)) as webhook:
+        result = webhook.delete("999888777")
+    assert result.outcome == "retryable"
+    assert result.status_code == 429
+
+
+def test_delete_rejects_an_unsafe_message_id() -> None:
+    with _webhook(lambda request: httpx.Response(204)) as webhook:
+        result = webhook.delete("123/456")
+    assert result.outcome == "failed"
+    assert "invalid" in str(result.error_message)
+
+
 def test_connect_error_is_retryable() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("refused")

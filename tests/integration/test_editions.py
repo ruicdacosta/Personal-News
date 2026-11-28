@@ -207,3 +207,25 @@ def test_edition_id_is_deterministic(
     )
     assert first.edition["id"] == expected
     assert NOW.isoformat() == "2026-11-25T07:00:00+00:00"
+
+
+def test_backdated_edition_uses_meaningful_age_labels(
+    configuration: Configuration,
+    database: Database,
+    frozen_clock: FrozenClock,
+) -> None:
+    repository, ids = seed(configuration, database)
+    with database.transaction() as connection:
+        connection.execute(
+            "UPDATE articles SET published_at = ? WHERE id = ?",
+            ("2026-11-25T09:00:00Z", ids["NASA satellite reaches lunar orbit"]),
+        )
+    result = EditionService(configuration, repository, clock=frozen_clock).prepare(
+        edition_date="2026-11-24"
+    )
+    payload = json.loads(repository.outbox(result.edition["id"])[0]["payload_json"])
+    descriptions = [str(embed.get("description", "")) for embed in payload.get("embeds", [])]
+
+    assert descriptions
+    assert any("3 h" in description for description in descriptions)
+    assert not all("1 min" in description for description in descriptions)

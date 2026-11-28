@@ -31,6 +31,7 @@ from daily_intelligence.configuration import (
 from daily_intelligence.database.repository import Repository
 from daily_intelligence.errors import ConfigurationError, OperatorError, StorageError
 from daily_intelligence.publishers.discord import (
+    DeleteResult,
     DiscordWebhook,
     SendResult,
     payload_hash,
@@ -42,11 +43,11 @@ from daily_intelligence.services.editions import (
     parse_edition_date,
 )
 from daily_intelligence.utils.clock import Clock, SystemClock
-from daily_intelligence.utils.timeutil import parse_utc
+from daily_intelligence.utils.timeutil import format_utc, parse_utc
 
 logger = logging.getLogger(__name__)
 
-TERMINAL_STATES = frozenset({"confirmed", "skipped", "ambiguous", "failed"})
+TERMINAL_STATES = frozenset({"confirmed", "deleted", "skipped", "ambiguous", "failed"})
 RECONCILE_STATUSES = ("confirmed", "failed", "skipped", "retryable")
 
 
@@ -87,6 +88,30 @@ class ReconcileResult:
     state: str
     edition_id: str
     edition_state: str
+
+
+@dataclass(frozen=True)
+class MessageCleanupReport:
+    """Result of a webhook message retention pass."""
+
+    dry_run: bool
+    cutoff: str
+    eligible: int
+    deleted: int
+    failed: int
+    skipped: int
+    skipped_reason: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "dry_run": self.dry_run,
+            "cutoff": self.cutoff,
+            "eligible": self.eligible,
+            "deleted": self.deleted,
+            "failed": self.failed,
+            "skipped": self.skipped,
+            "skipped_reason": self.skipped_reason,
+        }
 
 
 class PublishingService:
@@ -198,6 +223,69 @@ class PublishingService:
         for edition in self._repository.editions_in_states(["publishing"]):
             self._finalize(str(edition["id"]), recovered_at)
         return len(interrupted)
+
+    # -- message retention --------------------------------------------------
+
+    def cleanup_messages(
+        self,
+        *,
+        now: datetime | None = None,
+        dry_run: bool = False,
+        confirm: bool = False,
+    ) -> MessageCleanupReport:
+        """Delete this webhook's own messages older than the configured window.
+
+        Failed deletions leave the local row ``confirmed`` so a later pass can
+        retry them. Successful deletions become ``deleted`` and are never
+        retried. A dry run (or a call without ``confirm``) only counts candidates.
+        """
+        checked_at = now or self._clock.now()
+        days = self._config.settings.publication.discord.message_retention_days
+        cutoff = checked_at - timedelta(days=days)
+        eligible = self._repository.confirmed_messages_before(cutoff)
+        url = self._secrets.webhook_url
+
+        skipped_reason: str | None = None
+        if url is None:
+            skipped_reason = "no production webhook is configured"
+        elif dry_run:
+            skipped_reason = "dry run"
+        elif not confirm:
+            skipped_reason = "confirmation required"
+
+        deleted = 0
+        failed = 0
+        if url is not None and not dry_run and confirm:
+            with self._open_webhook(url) as webhook:
+                for row in eligible:
+                    result: DeleteResult = webhook.delete(str(row["discord_message_id"]))
+                    if result.outcome == "confirmed":
+                        self._repository.update_message(
+                            str(row["id"]), state="deleted", now=checked_at
+                        )
+                        deleted += 1
+                    else:
+                        failed += 1
+                        logger.warning(
+                            "could not delete old Discord message",
+                            extra={
+                                "message_id": str(row["id"]),
+                                "outcome": result.outcome,
+                                "error": result.error_message,
+                            },
+                        )
+
+        report = MessageCleanupReport(
+            dry_run=dry_run,
+            cutoff=format_utc(cutoff),
+            eligible=len(eligible),
+            deleted=deleted,
+            failed=failed,
+            skipped=0 if skipped_reason is None else len(eligible),
+            skipped_reason=skipped_reason,
+        )
+        logger.info("discord message cleanup finished", extra=report.to_dict())
+        return report
 
     # -- operator paths -----------------------------------------------------
 

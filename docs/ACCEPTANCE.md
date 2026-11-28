@@ -44,8 +44,8 @@ verified, not what was merely implemented. Dates are the verification dates.
 | A37 | Hardened container | non-root 10001, read-only rootfs, `no-new-privileges`, cap drop, tmpfs `/tmp` | met |
 | A38 | Docker smoke documented | runtime image built; unarmed validate-config, scheduler start/SIGTERM and healthcheck `ok` | met |
 | A39 | No secrets in the repository | `.env` ignored; config contains no webhook; tests use fake URLs | met |
-| A40 | No deployment, merge to `main` or tag | branch `feat/daily-intelligence-mvp`; no remote push | met (local only) |
+| A40 | No deployment, merge to `main` or tag | branch `feat/daily-intelligence-mvp` pushed to the `personalnews` remote; no merge to `main`, no tag, no deployment | met |
 | A41 | Real Discord delivery | deliberately not performed; mock transport only | not tested by design |
-| A42 | Live feed inventory | 43 feeds verified on 2026-11-28, recorded in `docs/RSS_SOURCES.md` | met (recorded) |
-| A43 | Push to GitHub | blocked until the owner adds the write-enabled deploy key | blocked |
+| A42 | Live feed inventory | 44 feeds verified on 2026-11-28, recorded in `docs/RSS_SOURCES.md` | met (recorded) |
+| A43 | Push to GitHub | pushed to the `personalnews` remote on `feat/daily-intelligence-mvp`; no `main` merge or tag | met |
 | A44 | License | owner has not chosen one; no license file added | open by owner |

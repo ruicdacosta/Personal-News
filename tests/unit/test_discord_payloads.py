@@ -251,6 +251,10 @@ def test_large_edition_falls_back_to_category_embeds() -> None:
         str(embed.get("description", "")) for embed in embeds
     )
     assert rendered.count("•") == 32
+    # Every category keeps its own section; none is reduced to plain text while
+    # other categories get embeds.
+    embed_titles = {str(embed.get("title")) for embed in embeds}
+    assert {f"Category {index}" for index in range(8)} <= embed_titles
 
 
 def test_payload_hash_is_stable_and_sensitive() -> None:

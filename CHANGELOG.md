@@ -114,3 +114,38 @@ All notable changes to this project are documented here. The format follows
 - Complete operator documentation set: architecture, installation,
   configuration, Discord setup, security review, troubleshooting, backup/restore,
   acceptance matrix, test report and handoff.
+- Automatic Discord message cleanup: `DiscordWebhook.delete()` uses the webhook
+  message-delete endpoint, `cleanup-messages [--dry-run|--confirm]` reports or
+  deletes confirmed messages older than
+  `publication.discord.message_retention_days` (default 7), a `discord-cleanup`
+  job runs daily at 03:45 Lisbon time, and deleted messages are marked `deleted`
+  locally so they are never retried.
+- Portuguese News is now PT-only: added `cnn_portugal` and removed the
+  English-language `the_portugal_news` and `portugal_resident` feeds. Disabled
+  sources no longer contribute articles to new editions (history and frozen
+  editions are unaffected).
+- Broader Robotics coverage: added `techcrunch_robotics` and
+  `robotics_automation_news`, with expanded EN/PT keywords for humanoids,
+  robotaxis, autonomy, perception, path planning and manipulation.
+- Replaced `nature` with `science_org_news`: Nature now serves an HTML challenge
+  to the container, which the safe XML parser refuses.
+
+### Changed
+
+- International News and Politics and Economics now follow a policy split:
+  elections, diplomacy, sanctions, government/EU decisions, rates, inflation and
+  trade route to Politics and Economics; International keeps conflict,
+  humanitarian, society and culture stories without a policy angle. World feeds
+  are also associated with `politics` so they can supply that category.
+- In the single-message fallback layout every non-empty category keeps its own
+  embed section; a category is never reduced to plain-text overflow while others
+  get embeds. Shortening styles now drop description words and alternates first,
+  preserving source and age until the final fallbacks.
+- Age labels for backdated editions use the newest selected publication time as
+  their reference instead of the edition preparation time, so a catch-up edition
+  no longer shows a misleading `1 min` for articles published later.
+
+### Fixed
+
+- Story descriptions were capped at thirty words but the digest could silently
+  drop to ten; the preferred style now keeps thirty words when the edition fits.

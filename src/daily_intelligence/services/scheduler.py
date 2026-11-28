@@ -47,7 +47,11 @@ from daily_intelligence.services.editions import (
     parse_edition_date,
 )
 from daily_intelligence.services.maintenance import MaintenanceService
-from daily_intelligence.services.publishing import PublishingService, PublishReport
+from daily_intelligence.services.publishing import (
+    MessageCleanupReport,
+    PublishingService,
+    PublishReport,
+)
 from daily_intelligence.services.schedule import (
     deadline_for,
     local_collection_times,
@@ -369,6 +373,16 @@ class SchedulerService:
             service.backup()
             database.set_state("scheduler.last_maintenance_at", format_utc(checked_at))
 
+    def discord_cleanup(self, *, now: datetime | None = None) -> MessageCleanupReport:
+        """Scheduled deletion of this webhook's own messages past retention."""
+        checked_at = now or self._clock.now()
+        with self._lock("maintenance"), self._session() as (database, repository):
+            service = PublishingService(self._config, repository, self._secrets, clock=self._clock)
+            report = service.cleanup_messages(now=checked_at, confirm=True)
+            database.set_state("scheduler.last_discord_cleanup_at", format_utc(checked_at))
+        logger.info("scheduled discord message cleanup finished", extra=report.to_dict())
+        return report
+
     # -- scheduler wiring ---------------------------------------------------
 
     def build_scheduler(self) -> BackgroundScheduler:
@@ -444,6 +458,11 @@ class SchedulerService:
             CronTrigger(hour=3, minute=30, timezone=self._config.timezone),
             "maintenance",
         )
+        add(
+            self._job_discord_cleanup,
+            CronTrigger(hour=3, minute=45, timezone=self._config.timezone),
+            "discord-cleanup",
+        )
         return scheduler
 
     def _job_collect(self, hour: int | None, minute: int | None) -> None:
@@ -467,6 +486,9 @@ class SchedulerService:
 
     def _job_maintenance(self) -> None:
         self._run_job("maintenance", self.maintenance)
+
+    def _job_discord_cleanup(self) -> None:
+        self._run_job("discord-cleanup", self.discord_cleanup)
 
     def _run_job(self, name: str, func: Callable[[], object]) -> None:
         try:

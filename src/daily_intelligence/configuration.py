@@ -129,6 +129,7 @@ class DiscordSection(_StrictModel):
     retry_max_seconds: float = Field(default=60.0, gt=0, le=600)
     message_delay_seconds: float = Field(default=1.0, ge=0, le=30)
     footer_prefix: str = Field(default="DI", min_length=1, max_length=16)
+    message_retention_days: int = Field(default=7, ge=1, le=365)
 
     @model_validator(mode="after")
     def _retry_bounds(self) -> DiscordSection:

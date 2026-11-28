@@ -21,7 +21,7 @@ categories:
     half_life_hours: 24
     max_per_source: null
     source_prior: 0.70
-    description: Major global developments, diplomacy and society.
+    description: Global society, conflict, humanitarian stories and culture; policy and economy belong in Politics and Economics.
     keywords:
       positive:
         - diplomacy
@@ -54,6 +54,42 @@ categories:
         - transfer rumour
         - box office
         - fashion week
+        # Government, diplomacy and economic stories are routed to politics.
+        - election
+        - elections
+        - referendum
+        - president
+        - prime minister
+        - government
+        - parliament
+        - diplomacy
+        - summit
+        - treaty
+        - foreign minister
+        - european union
+        - european commission
+        - european parliament
+        - interest rate
+        - inflation
+        - monetary policy
+        - fiscal policy
+        - trade deal
+        - tariff
+        - tariffs
+        - central bank
+        - budget deficit
+        - sovereign debt
+        - eleições
+        - referendo
+        - presidente
+        - primeiro-ministro
+        - governo
+        - parlamento
+        - diplomacia
+        - cimeira
+        - taxa de juro
+        - inflação
+        - comissão europeia
 
   - id: portugal
     name: Portuguese News
@@ -112,7 +148,7 @@ categories:
     half_life_hours: 36
     max_per_source: null
     source_prior: 0.70
-    description: EU policy, trade, economy and finance.
+    description: Government, diplomacy, elections, EU policy, trade, macroeconomics and finance anywhere in the world.
     keywords:
       positive:
         - european union
@@ -138,6 +174,44 @@ categories:
         - orçamento
         - mercado único
         - dívida pública
+        # International political/economic stories routed here from world feeds.
+        - election
+        - elections
+        - referendum
+        - president
+        - prime minister
+        - government
+        - parliament
+        - diplomacy
+        - diplomatic
+        - summit
+        - treaty
+        - foreign minister
+        - ceasefire
+        - peace talks
+        - trade deal
+        - trade war
+        - tariff
+        - tariffs
+        - economy
+        - economic
+        - markets
+        - stock market
+        - budget
+        - deficit
+        - public debt
+        - eleições
+        - referendo
+        - presidente
+        - primeiro-ministro
+        - governo
+        - parlamento
+        - diplomacia
+        - diplomático
+        - cimeira
+        - cessar-fogo
+        - economia
+        - mercados
       negative:
         - horoscope
         - celebrity
@@ -238,6 +312,35 @@ categories:
         - dron
         - navegação autónoma
         - fusão de sensores
+        # Broader autonomy and embodied-intelligence vocabulary.
+        - humanoid
+        - humanoid robot
+        - robotaxi
+        - self-driving
+        - autonomous driving
+        - autonomous system
+        - autonomous systems
+        - autonomy
+        - embodied ai
+        - perception
+        - path planning
+        - motion planning
+        - robotic arm
+        - industrial robot
+        - service robot
+        - warehouse automation
+        - drone delivery
+        - exoskeleton
+        - multi-robot
+        - humanoide
+        - robô humanoide
+        - condução autónoma
+        - braço robótico
+        - braço robotico
+        - robô industrial
+        - robô de serviço
+        - entrega por dron
+        - exoesqueleto
       negative:
         - horoscope
         - celebrity

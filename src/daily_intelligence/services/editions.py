@@ -78,6 +78,19 @@ def parse_edition_date(value: str) -> date:
         raise ValueError(f"edition date must be YYYY-MM-DD, got {value!r}") from exc
 
 
+def _age_reference(prepared_at: datetime, published: tuple[datetime, ...]) -> datetime:
+    """Reference instant used for the age labels in a digest.
+
+    An edition prepared for an earlier local day can contain articles published
+    later (for example when catching up on a missed edition). Using ``prepared_at``
+    unchanged would make those ages negative and display a misleading ``1 min``.
+    The newest selected publication time is deterministic and edition-local;
+    normal editions still use ``prepared_at`` because it is later than every
+    article.
+    """
+    return max((prepared_at, *published))
+
+
 def _excerpt(description: str | None) -> str | None:
     if not description:
         return None
@@ -249,7 +262,7 @@ class EditionService:
                 categories,
                 footer_prefix=self._footer_prefix,
                 username=self._username,
-                now=parse_utc(edition["prepared_at"]),
+                now=self._age_reference_for_rows(edition, rows),
             )
         return EditionView(edition=edition, articles=rows, digest=digest, messages=messages)
 
@@ -266,10 +279,21 @@ class EditionService:
             categories,
             footer_prefix=self._footer_prefix,
             username=self._username,
-            now=parse_utc(edition["prepared_at"]),
+            now=self._age_reference_for_rows(edition, rows),
         )
 
     # -- internals ----------------------------------------------------------
+
+    @staticmethod
+    def _age_reference_for_rows(
+        edition: dict[str, Any], rows: tuple[dict[str, Any], ...]
+    ) -> datetime:
+        published = tuple(
+            parse_utc(str(row["published_at_snapshot"]))
+            for row in rows
+            if row["published_at_snapshot"]
+        )
+        return _age_reference(parse_utc(str(edition["prepared_at"])), published)
 
     @property
     def _footer_prefix(self) -> str:
@@ -316,12 +340,15 @@ class EditionService:
             degraded=failed > 0,
             app_name=self._config.settings.app.name,
         )
+        age_reference = _age_reference(
+            prepared_at, tuple(story.article.published_at for story in stories)
+        )
         messages = build_digest_messages(
             digest,
             categories,
             footer_prefix=self._footer_prefix,
             username=self._username,
-            now=prepared_at,
+            now=age_reference,
         )
         articles = tuple(self._article_row(story) for story in stories)
         history = tuple(self._history_row(story, date_text, prepared_at) for story in stories)

@@ -172,6 +172,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
     cleanup.add_argument("--json", action="store_true", help="machine-readable output")
 
+    cleanup_messages = subparsers.add_parser(
+        "cleanup-messages", help="delete webhook digest messages older than the retention window"
+    )
+    cleanup_messages.add_argument(
+        "--dry-run", action="store_true", help="report what would be deleted without deleting"
+    )
+    cleanup_messages.add_argument(
+        "--confirm", action="store_true", help="required: actually delete Discord messages"
+    )
+    cleanup_messages.add_argument("--json", action="store_true", help="machine-readable output")
+
     restore = subparsers.add_parser(
         "restore", help="replace the live database from a backup (requires --confirm)"
     )
@@ -219,6 +230,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "reconcile-delivery": _cmd_reconcile_delivery,
         "backup": _cmd_backup,
         "cleanup": _cmd_cleanup,
+        "cleanup-messages": _cmd_cleanup_messages,
         "restore": _cmd_restore,
         "run": _cmd_run,
     }
@@ -1041,6 +1053,40 @@ def _cmd_cleanup(args: argparse.Namespace, config: Configuration) -> int:
             print(f"  {prefix:<14} : {report.editions} editions")
         else:
             print("  editions       : retained indefinitely")
+    return EXIT_OK
+
+
+def _cmd_cleanup_messages(args: argparse.Namespace, config: Configuration) -> int:
+    if not args.confirm and not args.dry_run:
+        raise OperatorError("cleanup-messages requires --confirm or --dry-run")
+    _require_existing_database(config)
+    secrets = resolve_secrets(config)
+    with _locked(config, "maintenance"):
+        database = _open_database(config)
+        try:
+            database.assert_current()
+            report = PublishingService(config, Repository(database), secrets).cleanup_messages(
+                dry_run=args.dry_run, confirm=args.confirm
+            )
+        finally:
+            database.close()
+
+    if args.json:
+        _print_json(report.to_dict())
+    else:
+        action = "would delete" if report.dry_run else "deleted"
+        print(
+            f"discord message cleanup {'dry run' if report.dry_run else 'complete'}\n"
+            f"  cutoff          : {report.cutoff}\n"
+            f"  {action:<15} : {report.eligible} message(s)"
+        )
+        if report.dry_run:
+            print(f"  skipped         : {report.skipped}")
+        else:
+            print(f"  deleted         : {report.deleted}")
+            print(f"  failed          : {report.failed}")
+        if report.skipped_reason:
+            print(f"  reason          : {report.skipped_reason}")
     return EXIT_OK
 
 
