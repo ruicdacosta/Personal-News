@@ -75,7 +75,7 @@ def _fixture(name: str) -> bytes:
 @pytest.fixture
 def configuration(config_dir: Path) -> Configuration:
     config = load_config(config_dir, environ={})
-    ids = ("bbc_world", "nasa_breaking", "arxiv_cs_ro")
+    ids = ("bbc_world", "science_org_news", "therobotreport")
     by_id = config.source_by_id()
     return replace(config, sources=tuple(by_id[source_id] for source_id in ids))
 
@@ -130,8 +130,12 @@ def test_collect_persists_articles_and_records_health(
     fetcher = FakeFetcher(
         {
             by_id["bbc_world"].url: _ok(by_id["bbc_world"].url, _fixture("rss2_basic.xml")),
-            by_id["nasa_breaking"].url: _ok(by_id["nasa_breaking"].url, _fixture("empty_feed.xml")),
-            by_id["arxiv_cs_ro"].url: FetchError("HTTP 503 from arxiv.org", status_code=503),
+            by_id["science_org_news"].url: _ok(
+                by_id["science_org_news"].url, _fixture("empty_feed.xml")
+            ),
+            by_id["therobotreport"].url: FetchError(
+                "HTTP 503 from therobotreport.com", status_code=503
+            ),
         }
     )
     repository = Repository(database, clock=frozen_clock)
@@ -153,18 +157,18 @@ def test_collect_persists_articles_and_records_health(
     assert health["bbc_world"].etag == '"v1"'
     assert health["bbc_world"].last_entry_count == 2
     assert health["bbc_world"].consecutive_failures == 0
-    assert health["nasa_breaking"].last_status_code == 200
-    assert health["nasa_breaking"].last_entry_count == 0
-    assert health["arxiv_cs_ro"].last_status_code == 503
-    assert health["arxiv_cs_ro"].consecutive_failures == 1
-    assert health["arxiv_cs_ro"].last_error is not None
+    assert health["science_org_news"].last_status_code == 200
+    assert health["science_org_news"].last_entry_count == 0
+    assert health["therobotreport"].last_status_code == 503
+    assert health["therobotreport"].consecutive_failures == 1
+    assert health["therobotreport"].last_error is not None
 
     runs = repository.recent_runs(1)
     assert runs[0].outcome == "partial"
     assert runs[0].sources_succeeded == 2
     assert runs[0].sources_failed == 1
     assert runs[0].error_summary is not None
-    assert "arxiv_cs_ro" in runs[0].error_summary
+    assert "therobotreport" in runs[0].error_summary
 
     assert all(deadline is not None for deadline in fetcher.deadlines)
 
@@ -178,8 +182,10 @@ def test_second_run_uses_conditional_headers_and_handles_304(
     bbc = by_id["bbc_world"]
     responses: dict[str, FetchResult | Exception] = {
         bbc.url: _ok(bbc.url, _fixture("rss2_basic.xml")),
-        by_id["nasa_breaking"].url: _ok(by_id["nasa_breaking"].url, _fixture("empty_feed.xml")),
-        by_id["arxiv_cs_ro"].url: _ok(by_id["arxiv_cs_ro"].url, _fixture("empty_feed.xml")),
+        by_id["science_org_news"].url: _ok(
+            by_id["science_org_news"].url, _fixture("empty_feed.xml")
+        ),
+        by_id["therobotreport"].url: _ok(by_id["therobotreport"].url, _fixture("empty_feed.xml")),
     }
     fetcher = FakeFetcher(responses)
     service = _service(configuration, database, fetcher, clock=frozen_clock, ids=["run-1", "run-2"])
@@ -213,8 +219,10 @@ def test_same_story_from_two_sources_is_one_article(
     fetcher = FakeFetcher(
         {
             by_id["bbc_world"].url: _ok(by_id["bbc_world"].url, body),
-            by_id["nasa_breaking"].url: _ok(by_id["nasa_breaking"].url, body),
-            by_id["arxiv_cs_ro"].url: _ok(by_id["arxiv_cs_ro"].url, _fixture("empty_feed.xml")),
+            by_id["science_org_news"].url: _ok(by_id["science_org_news"].url, body),
+            by_id["therobotreport"].url: _ok(
+                by_id["therobotreport"].url, _fixture("empty_feed.xml")
+            ),
         }
     )
     report = _service(configuration, database, fetcher, clock=frozen_clock).collect()
@@ -249,8 +257,10 @@ def test_changed_entry_is_recorded_as_an_update(
     )
     responses: dict[str, FetchResult | Exception] = {
         bbc.url: _ok(bbc.url, first_body),
-        by_id["nasa_breaking"].url: _ok(by_id["nasa_breaking"].url, _fixture("empty_feed.xml")),
-        by_id["arxiv_cs_ro"].url: _ok(by_id["arxiv_cs_ro"].url, _fixture("empty_feed.xml")),
+        by_id["science_org_news"].url: _ok(
+            by_id["science_org_news"].url, _fixture("empty_feed.xml")
+        ),
+        by_id["therobotreport"].url: _ok(by_id["therobotreport"].url, _fixture("empty_feed.xml")),
     }
     fetcher = FakeFetcher(responses)
     service = _service(configuration, database, fetcher, clock=frozen_clock, ids=["run-1", "run-2"])
@@ -276,8 +286,12 @@ def test_parse_failure_is_isolated(
     fetcher = FakeFetcher(
         {
             by_id["bbc_world"].url: _ok(by_id["bbc_world"].url, b"<html>not a feed</html>"),
-            by_id["nasa_breaking"].url: _ok(by_id["nasa_breaking"].url, _fixture("empty_feed.xml")),
-            by_id["arxiv_cs_ro"].url: _ok(by_id["arxiv_cs_ro"].url, _fixture("empty_feed.xml")),
+            by_id["science_org_news"].url: _ok(
+                by_id["science_org_news"].url, _fixture("empty_feed.xml")
+            ),
+            by_id["therobotreport"].url: _ok(
+                by_id["therobotreport"].url, _fixture("empty_feed.xml")
+            ),
         }
     )
     report = _service(configuration, database, fetcher, clock=frozen_clock).collect()
@@ -298,8 +312,12 @@ def test_unsafe_url_is_recorded_as_a_failure(
     fetcher = FakeFetcher(
         {
             by_id["bbc_world"].url: UnsafeURLError("blocked by policy"),
-            by_id["nasa_breaking"].url: _ok(by_id["nasa_breaking"].url, _fixture("empty_feed.xml")),
-            by_id["arxiv_cs_ro"].url: _ok(by_id["arxiv_cs_ro"].url, _fixture("empty_feed.xml")),
+            by_id["science_org_news"].url: _ok(
+                by_id["science_org_news"].url, _fixture("empty_feed.xml")
+            ),
+            by_id["therobotreport"].url: _ok(
+                by_id["therobotreport"].url, _fixture("empty_feed.xml")
+            ),
         }
     )
     report = _service(configuration, database, fetcher, clock=frozen_clock).collect()
@@ -334,8 +352,12 @@ def test_report_serialises_to_json_friendly_values(
     fetcher = FakeFetcher(
         {
             by_id["bbc_world"].url: _ok(by_id["bbc_world"].url, _fixture("rss2_basic.xml")),
-            by_id["nasa_breaking"].url: _ok(by_id["nasa_breaking"].url, _fixture("empty_feed.xml")),
-            by_id["arxiv_cs_ro"].url: _ok(by_id["arxiv_cs_ro"].url, _fixture("empty_feed.xml")),
+            by_id["science_org_news"].url: _ok(
+                by_id["science_org_news"].url, _fixture("empty_feed.xml")
+            ),
+            by_id["therobotreport"].url: _ok(
+                by_id["therobotreport"].url, _fixture("empty_feed.xml")
+            ),
         }
     )
     report = _service(configuration, database, fetcher, clock=frozen_clock).collect()
@@ -345,5 +367,5 @@ def test_report_serialises_to_json_friendly_values(
     assert payload["finished_at"] == "2026-11-25T07:00:00Z"
     assert payload["outcome"] == "ok"
     assert len(payload["outcomes"]) == 3
-    assert payload["outcomes"][0]["source_id"] == "arxiv_cs_ro"
+    assert payload["outcomes"][0]["source_id"] == "bbc_world"
     assert all(outcome["status"] == "succeeded" for outcome in payload["outcomes"])

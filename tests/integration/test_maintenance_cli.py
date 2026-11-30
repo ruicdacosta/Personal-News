@@ -64,7 +64,7 @@ def test_cleanup_cli_dry_run_then_real(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     _repository, ids = seed(configuration, database)
-    nasa_id = ids["NASA satellite reaches lunar orbit"]
+    nasa_id = ids["Research team maps lunar surface from orbit"]
     with database.transaction() as connection:
         connection.execute(
             "UPDATE articles SET last_seen_at = ? WHERE id = ?",

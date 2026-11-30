@@ -53,7 +53,7 @@ def test_prepare_freezes_edition_snapshots_history_and_outbox(
     assert len(rows) == 2
     assert {row["title_snapshot"] for row in rows} == {
         "Global summit agrees new climate treaty",
-        "NASA satellite reaches lunar orbit",
+        "Research team maps lunar surface from orbit",
     }
     all_article_ids = {
         str(row["id"]) for row in database.connect().execute("SELECT id FROM articles").fetchall()
@@ -218,7 +218,7 @@ def test_backdated_edition_uses_meaningful_age_labels(
     with database.transaction() as connection:
         connection.execute(
             "UPDATE articles SET published_at = ? WHERE id = ?",
-            ("2026-11-25T09:00:00Z", ids["NASA satellite reaches lunar orbit"]),
+            ("2026-11-25T09:00:00Z", ids["Research team maps lunar surface from orbit"]),
         )
     result = EditionService(configuration, repository, clock=frozen_clock).prepare(
         edition_date="2026-11-24"

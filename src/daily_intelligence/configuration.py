@@ -78,13 +78,18 @@ class SchedulerSection(_StrictModel):
     pre_collection_time: str = "06:45"
     preparation_time: str = "06:55"
     publication_time: str = "07:00"
+    discord_cleanup_time: str = "07:05"
     recovery_deadline: str = "12:00"
     startup_catchup_max_age_minutes: int = Field(default=240, ge=0, le=1440)
     misfire_grace_seconds: int = Field(default=900, ge=0, le=3600)
     shutdown_grace_seconds: int = Field(default=30, ge=1, le=300)
 
     _validate_times = field_validator(
-        "pre_collection_time", "preparation_time", "publication_time", "recovery_deadline"
+        "pre_collection_time",
+        "preparation_time",
+        "publication_time",
+        "discord_cleanup_time",
+        "recovery_deadline",
     )(_hhmm)
 
     @model_validator(mode="after")
@@ -92,11 +97,22 @@ class SchedulerSection(_StrictModel):
         pre = parse_time_of_day(self.pre_collection_time)
         prep = parse_time_of_day(self.preparation_time)
         publish = parse_time_of_day(self.publication_time)
+        cleanup = parse_time_of_day(self.discord_cleanup_time)
         deadline = parse_time_of_day(self.recovery_deadline)
         if not pre <= prep <= publish:
             raise ValueError(
                 "expected pre_collection_time <= preparation_time <= publication_time, got "
                 f"{self.pre_collection_time} / {self.preparation_time} / {self.publication_time}"
+            )
+        if cleanup <= publish:
+            raise ValueError(
+                f"discord_cleanup_time ({self.discord_cleanup_time}) must be after "
+                f"publication_time ({self.publication_time})"
+            )
+        if cleanup > deadline:
+            raise ValueError(
+                f"discord_cleanup_time ({self.discord_cleanup_time}) must be at or before "
+                f"recovery_deadline ({self.recovery_deadline})"
             )
         if deadline <= publish:
             raise ValueError(

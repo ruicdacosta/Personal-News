@@ -89,10 +89,10 @@ def _tiles(fields: list[dict[str, object]]) -> list[dict[str, object]]:
     return [field for field in fields if field["name"] != BLANK_FIELD_MARKER]
 
 
-def test_compact_description_keeps_first_thirty_words() -> None:
-    words = [f"word{index}" for index in range(40)]
+def test_compact_description_keeps_first_fifty_words() -> None:
+    words = [f"word{index}" for index in range(60)]
     text = " ".join(words)
-    assert compact_description(text) == " ".join(words[:30]) + "…"
+    assert compact_description(text) == " ".join(words[:50]) + "…"
     assert compact_description("short text") == "short text"
     assert compact_description("   ") == ""
     assert compact_description("one two three", 2) == "one two…"

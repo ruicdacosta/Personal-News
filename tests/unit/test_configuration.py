@@ -42,7 +42,7 @@ def test_shipped_category_caps_are_even(config_dir: Path) -> None:
         "robotics": 4,
         "energy": 2,
         "scientific": 2,
-        "space": 2,
+        "football": 2,
         "video_picks": 2,
     }
     caps = {category.id: category.max_articles for category in config.enabled_categories()}
@@ -87,6 +87,26 @@ def test_interval_must_divide_the_day_in_wall_clock_mode(
         load_config(config_dir, environ={})
 
 
+def test_discord_cleanup_must_follow_publication(config_dir: Path, mutate_config: object) -> None:
+    mutate_config(
+        "settings.yaml",
+        lambda data: data["scheduler"].__setitem__("discord_cleanup_time", "06:59"),  # type: ignore[index]
+    )
+    with pytest.raises(ConfigurationError, match="discord_cleanup_time"):
+        load_config(config_dir, environ={})
+
+
+def test_discord_cleanup_must_precede_recovery_deadline(
+    config_dir: Path, mutate_config: object
+) -> None:
+    mutate_config(
+        "settings.yaml",
+        lambda data: data["scheduler"].__setitem__("discord_cleanup_time", "12:01"),  # type: ignore[index]
+    )
+    with pytest.raises(ConfigurationError, match="discord_cleanup_time"):
+        load_config(config_dir, environ={})
+
+
 def test_elapsed_mode_allows_any_interval(config_dir: Path, mutate_config: object) -> None:
     def _change(data: dict) -> None:
         data["scheduler"]["collection_interval_minutes"] = 100
@@ -118,12 +138,12 @@ def test_source_with_unknown_category_is_rejected(config_dir: Path, mutate_confi
 def test_enabled_category_without_source_is_rejected(
     config_dir: Path, mutate_config: object
 ) -> None:
-    def _drop_space_sources(data: dict) -> None:
+    def _drop_football_sources(data: dict) -> None:
         for source in data["sources"]:
-            if source["categories"] == ["space"]:
+            if source["categories"] == ["football"]:
                 source["enabled"] = False
 
-    mutate_config("feeds.yaml", _drop_space_sources)
+    mutate_config("feeds.yaml", _drop_football_sources)
     with pytest.raises(ConfigurationError, match="no enabled source"):
         load_config(config_dir, environ={})
 

@@ -23,6 +23,9 @@ scheduler:
   pre_collection_time: "06:45"
   preparation_time: "06:55"
   publication_time: "07:00"
+  # Just after publication: with one-day retention, yesterday's message is
+  # removed a few minutes after today's edition appears.
+  discord_cleanup_time: "07:05"
   recovery_deadline: "12:00"
   # On startup, run a catch-up collection only if the last one is older than this.
   startup_catchup_max_age_minutes: 240
@@ -51,8 +54,9 @@ publication:
     retry_max_seconds: 60
     message_delay_seconds: 1
     footer_prefix: DI
-    # Delete this webhook's own digest messages after this many days.
-    message_retention_days: 7
+    # Delete this webhook's own digest messages after this many days. One day
+    # keeps only the current edition in the channel after the 07:05 cleanup.
+    message_retention_days: 1
 
 collection:
   max_workers: 4

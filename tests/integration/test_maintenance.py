@@ -58,7 +58,7 @@ def test_cleanup_dry_run_reports_without_deleting(
     frozen_clock: FrozenClock,
 ) -> None:
     repository, ids = seed(configuration, database)
-    nasa_id = ids["NASA satellite reaches lunar orbit"]
+    nasa_id = ids["Research team maps lunar surface from orbit"]
     with database.transaction() as connection:
         connection.execute(
             "UPDATE articles SET last_seen_at = ? WHERE id = ?",
@@ -80,7 +80,7 @@ def test_cleanup_prunes_articles_but_keeps_edition_snapshots_and_delivery(
     frozen_clock: FrozenClock,
 ) -> None:
     repository, ids = seed(configuration, database)
-    nasa_id = ids["NASA satellite reaches lunar orbit"]
+    nasa_id = ids["Research team maps lunar surface from orbit"]
     with database.transaction() as connection:
         connection.execute(
             "UPDATE articles SET last_seen_at = ? WHERE id = ?",

@@ -76,9 +76,9 @@ interests:
     weight: 0.70
     categories: [energy]
     language: en
-  - phrase: aerospace engineering
+  - phrase: football
     weight: 0.60
-    categories: [space]
+    categories: [football]
     language: en
   - phrase: artificial intelligence
     weight: 0.60
@@ -110,6 +110,10 @@ interests:
   - phrase: inteligência artificial
     weight: 0.60
     categories: [ai]
+    language: pt
+  - phrase: futebol
+    weight: 0.60
+    categories: [football]
     language: pt
 
 exclusions:

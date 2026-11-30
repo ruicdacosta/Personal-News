@@ -25,7 +25,7 @@ NOW = datetime(2026, 11, 25, 7, 0, tzinfo=UTC)
 def configuration(config_dir: Path) -> Configuration:
     config = load_config(config_dir, environ={})
     by_id = config.source_by_id()
-    ids = ("bbc_world", "guardian_world", "nasa_breaking")
+    ids = ("bbc_world", "guardian_world", "science_org_news")
     return replace(config, sources=tuple(by_id[source_id] for source_id in ids))
 
 
@@ -60,9 +60,9 @@ def _seed(configuration: Configuration, database: Database) -> tuple[Repository,
         "guardian_world": [
             _entry(shared_title, "https://guardian.example/story", "guardian-1"),
         ],
-        "nasa_breaking": [
+        "science_org_news": [
             _entry(
-                "NASA satellite reaches lunar orbit",
+                "Research team maps lunar surface from orbit",
                 "https://nasa.example/story",
                 "nasa-1",
             ),
@@ -108,7 +108,7 @@ def test_processing_persists_classifications_scores_and_clusters(
     assert report.selection.story_count == 2
     selected_titles = {story.article.title for story in report.selection.stories}
     assert "Global summit agrees new climate treaty" in selected_titles
-    assert "NASA satellite reaches lunar orbit" in selected_titles
+    assert "Research team maps lunar surface from orbit" in selected_titles
 
     counts = {
         table: database.connect()
@@ -163,7 +163,9 @@ def test_candidate_articles_excludes_disabled_sources(
 
     articles = repository.candidate_articles(since=NOW - timedelta(days=7), limit=10)
 
-    assert ids["NASA satellite reaches lunar orbit"] not in {article.id for article in articles}
+    assert ids["Research team maps lunar surface from orbit"] not in {
+        article.id for article in articles
+    }
 
 
 def test_history_suppresses_a_story(
@@ -172,9 +174,9 @@ def test_history_suppresses_a_story(
     frozen_clock: FrozenClock,
 ) -> None:
     repository, ids = _seed(configuration, database)
-    nasa_id = ids["NASA satellite reaches lunar orbit"]
+    science_id = ids["Research team maps lunar surface from orbit"]
     articles = repository.candidate_articles(since=NOW - timedelta(days=7), limit=10)
-    fingerprint = next(article.fingerprint for article in articles if article.id == nasa_id)
+    fingerprint = next(article.fingerprint for article in articles if article.id == science_id)
     with database.transaction() as connection:
         connection.execute(
             """
@@ -182,14 +184,14 @@ def test_history_suppresses_a_story(
                 fingerprint, article_id, edition_date, category_id, title, created_at
             ) VALUES (?, ?, ?, ?, ?, ?)
             """,
-            (fingerprint, nasa_id, "2026-11-25", "space", "NASA satellite", format_utc(NOW)),
+            (fingerprint, science_id, "2026-11-25", "scientific", "Research team", format_utc(NOW)),
         )
 
     report = ProcessingService(configuration, repository, clock=frozen_clock).run()
 
-    assert all(story.article.id != nasa_id for story in report.selection.stories)
+    assert all(story.article.id != science_id for story in report.selection.stories)
     assert any(
-        item.article_id == nasa_id and item.reason == "suppressed_by_history"
+        item.article_id == science_id and item.reason == "suppressed_by_history"
         for item in report.selection.rejected
     )
 
@@ -214,7 +216,7 @@ def test_explain_score_cli_prints_stored_explanation(
 
     repository, ids = _seed(configuration, database)
     ProcessingService(configuration, repository, clock=frozen_clock).run()
-    article_id = ids["NASA satellite reaches lunar orbit"]
+    article_id = ids["Research team maps lunar surface from orbit"]
     database.close()
     monkeypatch.setenv("DI_DATABASE_PATH", str(database.path))
 
@@ -232,5 +234,5 @@ def test_explain_score_cli_prints_stored_explanation(
     )
     payload = json.loads(capsys.readouterr().out)
     assert payload["article"]["id"] == article_id
-    assert any(row["category_id"] == "space" for row in payload["categories"])
-    assert any(row["category_id"] == "space" for row in payload["scores"])
+    assert any(row["category_id"] == "scientific" for row in payload["categories"])
+    assert any(row["category_id"] == "scientific" for row in payload["scores"])

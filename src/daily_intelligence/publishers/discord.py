@@ -8,7 +8,7 @@ One edition is one Discord message. The header lives in the message content and
 each category gets its own coloured embed: stories are inline fields, two tiles
 per row on desktop, with invisible spacer fields filling Discord's three-slot
 inline row. Every tile carries a short category tag, clickable headline, compact
-description (thirty words by default), source, age and timestamp. YouTube stories
+description (fifty words by default), source, age and timestamp. YouTube stories
 are kept in a separate strip of small cards so their thumbnails survive; they are
 not duplicated as tiles. If the edition is too large for Discord's hard limits,
 the builder progressively shortens descriptions and metadata, then tries a
@@ -55,7 +55,7 @@ MAX_GRID_TAG_CHARS = 12
 MAX_ALTERNATE_LINKS = 3
 MAX_STORY_TITLE_CHARS = 140
 MAX_STORY_SOURCE_CHARS = 32
-MAX_STORY_DESCRIPTION_WORDS = 30
+MAX_STORY_DESCRIPTION_WORDS = 50
 
 _CATEGORY_TAGS = {
     "international": "INTL",
@@ -65,7 +65,7 @@ _CATEGORY_TAGS = {
     "robotics": "ROBOT",
     "energy": "ENERGY",
     "scientific": "SCI",
-    "space": "SPACE",
+    "football": "FOOT",
     "video_picks": "VIDEO",
 }
 
@@ -132,10 +132,12 @@ class _StoryStyle:
 # description words are trimmed first; source and age survive nearly to the end
 # because they tell the reader what a bare headline is and how old it is.
 _STORY_STYLES: tuple[_StoryStyle, ...] = (
-    _StoryStyle(30, True, True, True, MAX_STORY_TITLE_CHARS),
-    _StoryStyle(30, True, False, True, MAX_STORY_TITLE_CHARS),
-    _StoryStyle(20, True, False, True, MAX_STORY_TITLE_CHARS),
-    _StoryStyle(12, True, False, True, 120),
+    _StoryStyle(50, True, True, True, MAX_STORY_TITLE_CHARS),
+    _StoryStyle(50, True, False, True, MAX_STORY_TITLE_CHARS),
+    _StoryStyle(40, True, False, True, MAX_STORY_TITLE_CHARS),
+    _StoryStyle(30, True, False, True, 120),
+    _StoryStyle(20, True, False, True, 120),
+    _StoryStyle(12, True, False, True, 100),
     _StoryStyle(8, True, False, True, 100),
     _StoryStyle(4, True, False, True, 100),
     _StoryStyle(0, True, False, True, 100),
@@ -266,8 +268,8 @@ def _embed_text_length(embed: dict[str, Any]) -> int:
 def compact_description(text: str, max_words: int = MAX_STORY_DESCRIPTION_WORDS) -> str:
     """Collapse whitespace and keep at most ``max_words`` words.
 
-    The digest is a scannable notification, not a reader: thirty words is enough
-    to tell two stories apart, and the full article is one click away.
+    The digest is a scannable notification, not a reader: fifty words gives the
+    owner usable context without opening the article, with one click for the rest.
     """
     words = collapse_whitespace(text).split()
     if not words or max_words <= 0:

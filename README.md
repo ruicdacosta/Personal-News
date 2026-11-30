@@ -22,10 +22,10 @@ no AI API.
 - Sends exactly one Discord message per edition: a short `# News — date` header,
   then one coloured embed per category with two-column story tiles (one story per
   tile) and a separate thumbnail strip for videos. Blank inline fields pad each
-  row. Each story is summarised in about thirty words. With local preview and
+  row. Each story is summarised in about fifty words. With local preview and
   explicit reconciliation.
-- Deletes its own digest messages older than seven days through a daily cleanup
-  job, with a `--dry-run`/`--confirm` manual command.
+- Deletes its own digest messages older than one day through a daily 07:05
+  cleanup job, with a `--dry-run`/`--confirm` manual command.
 
 ## Digest format
 
@@ -48,29 +48,26 @@ health (`DI · N healthy · M failed`).
 # News — 2026-11-28
 
 INTL · [Headline](https://example.com/story)
-first thirty words of the summary… · Source · 2 h · 2026-11-28T06:00:00Z
+first fifty words of the summary… · Source · 2 h · 2026-11-28T06:00:00Z
 ```
 
-Each story is summarised in at most thirty words, keeping the source, age and
+Each story is summarised in at most fifty words, keeping the source, age and
 timestamp; alternate outlets are added only when the tile still fits. Discord
 controls the exact tile width and may stack the fields on mobile. Nothing is ever
 split into a second notification.
 
 ## Sources
 
-- 44 feed sources are configured; a live pass (`validate-feeds --live`) reported
-  all of them healthy after the changes below.
-- Portuguese News is PT-only (RTP, Observador, Público, ECO, Dinheiro Vivo and
-  CNN Portugal); the two English-language feeds were removed. Policy stories
-  (elections, diplomacy, rates, inflation, trade) route to Politics and Economics,
-  while International keeps conflict, humanitarian and society stories.
-- Robotics and Autonomous Systems gained two more feeds and a wider EN/PT
-  autonomy vocabulary. `nature` was replaced by `science_org_news` after it began
-  serving an HTML challenge to the container.
-- `windpowermonthly` and `space_com` previously failed because the configured
-  endpoints redirected through plain HTTP, which the SSRF policy refuses. They now
-  point at the final HTTPS RSS endpoints, and the latest collection reported zero
-  failed sources.
+- 22 curated feed sources are configured; a live pass (`validate-feeds --live`)
+  on 2026-11-30 reported all of them healthy.
+- International and Portugal use established mainstream outlets (BBC, Guardian,
+  The Economist; RTP, Público, Observador, CNN Portugal, ECO, Dinheiro Vivo, Visão),
+  with policy stories routed to Politics and Economics.
+- Football replaces Space, using A Bola, Record and Maisfutebol. `o JOGO` and
+  Jornal de Notícias were excluded after no usable RSS endpoint could be found.
+- A smaller, high-signal specialist set remains for AI (MIT Technology Review,
+  IEEE Spectrum), Robotics (IEEE Spectrum, The Robot Report), Energy (Carbon Brief)
+  and Scientific research (Science); long-tail feeds were removed.
 - YouTube channels `Le Dessous des Cartes` (ARTE) and `Razão Automóvel` are collected
   through the official YouTube Atom feeds into the `video_picks` category. The
   latest video from each channel appears as a Video Picks card with a clickable

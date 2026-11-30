@@ -164,7 +164,7 @@ def test_list_articles_filters_and_limits(database: Database, config_dir: Path) 
     assert len(rows) == 1
     assert rows[0]["category_id"] == "ai"
     assert rows[0]["source_name"] == "Source test_source"
-    assert repository.list_articles(category_id="space", limit=10) == ()
+    assert repository.list_articles(category_id="football", limit=10) == ()
     assert repository.list_articles(category_id=None, limit=1)
 
 

@@ -128,6 +128,23 @@ preview of 2026-11-28 produced one message with 10 embeds — 8 titled category
 embeds plus 2 video cards — 20 tiles on whole rows, 5,950/6,000 embed text, and
 all Discord limits respected. No webhook was used for the change.
 
+## Phase 14 update (2026-11-30)
+
+The inventory was curated to 22 verified mainstream/specialist sources, Space was
+replaced by Football (A Bola, Record, Maisfutebol), story descriptions grew from
+30 to 50 words, and Discord message retention changed from seven days to one day
+with the scheduled cleanup moved to `scheduler.discord_cleanup_time` (07:05, just
+after publication). The full gate re-ran green in the dev image: `validate-config`
+(version `1235cb0f19a7`, 22 sources, 9 categories), `ruff check src tests`,
+`ruff format --check src tests`, `mypy src` and `pytest -q` (344 tests, no live
+network, no real webhook). A manual `validate-feeds --live` pass reported all 22
+enabled sources healthy with zero failures. A fresh throwaway database collected
+648 articles from 22 sources, and `preview --date 2026-11-30 --json` rendered one
+message with a 19-character header, 10 embeds (8 titled category embeds plus 2
+video cards), 18 story tiles, 2 unchanged YouTube thumbnails and 5,747/6,000
+embed text, with every description within the 50-word cap and all Discord limits
+respected. No production webhook was used and no existing message was deleted.
+
 ## Test groups
 
 | Group | What it proves |

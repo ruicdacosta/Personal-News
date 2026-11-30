@@ -1,9 +1,10 @@
 # Feed inventory.
 #
-# Every URL below was requested on 2026-11-25 with a descriptive User-Agent and
-# checked for an actual RSS/Atom document (not just HTTP 200). Entry counts are a
-# snapshot taken at that moment, not a guarantee. See docs/RSS_SOURCES.md for the
-# evidence table and for candidates that failed.
+# The curated list favours established outlets. Every URL below was requested on
+# 2026-11-30 with a descriptive User-Agent and checked for an actual RSS/Atom
+# document (not just HTTP 200). Entry counts are a snapshot taken at that moment,
+# not a guarantee. See docs/RSS_SOURCES.md for the evidence table and for
+# candidates that failed.
 #
 # `weight` is the editorial source preference used as the Q score component. It
 # reflects editorial usefulness and metadata quality, never factual reliability.
@@ -17,72 +18,34 @@ sources:
     name: BBC News — World
     url: https://feeds.bbci.co.uk/news/world/rss.xml
     homepage: https://www.bbc.co.uk/news/world
-    categories: [international, politics]
+    categories: [international]
     language: en
     type: journalism
     weight: 0.85
     enabled: true
-    verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 32}
+    verification: {status: verified, checked_at: "2026-11-30", http_status: 200, entry_count: 24}
 
   - id: guardian_world
     name: The Guardian — World
     url: https://www.theguardian.com/world/rss
     homepage: https://www.theguardian.com/world
+    categories: [international]
+    language: en
+    type: journalism
+    weight: 0.85
+    enabled: true
+    verification: {status: verified, checked_at: "2026-11-30", http_status: 200, entry_count: 45}
+
+  - id: economist_international
+    name: The Economist — International
+    url: https://www.economist.com/international/rss.xml
+    homepage: https://www.economist.com/international
     categories: [international, politics]
     language: en
     type: journalism
     weight: 0.85
     enabled: true
-    verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 45}
-
-  - id: aljazeera_all
-    name: Al Jazeera — All News
-    url: https://www.aljazeera.com/xml/rss/all.xml
-    homepage: https://www.aljazeera.com/
-    categories: [international, politics]
-    language: en
-    type: journalism
-    weight: 0.75
-    enabled: true
-    verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 25}
-
-  - id: dw_world
-    name: Deutsche Welle — World
-    url: https://rss.dw.com/rdf/rss-en-world
-    homepage: https://www.dw.com/en/
-    categories: [international, politics]
-    language: en
-    type: journalism
-    weight: 0.80
-    enabled: true
-    verification:
-      status: verified
-      checked_at: "2026-11-25"
-      http_status: 200
-      entry_count: 12
-      notes: RSS 1.0 (RDF) document.
-
-  - id: france24_en
-    name: France 24 — English
-    url: https://www.france24.com/en/rss
-    homepage: https://www.france24.com/en/
-    categories: [international, politics]
-    language: en
-    type: journalism
-    weight: 0.75
-    enabled: true
-    verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 24}
-
-  - id: euronews_news
-    name: Euronews — News
-    url: https://www.euronews.com/rss?level=theme&name=news
-    homepage: https://www.euronews.com/
-    categories: [international, politics]
-    language: en
-    type: journalism
-    weight: 0.70
-    enabled: true
-    verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 50}
+    verification: {status: verified, checked_at: "2026-11-30", http_status: 200, entry_count: 100}
 
   # -- Portugal -------------------------------------------------------------
   - id: rtp_noticias
@@ -94,20 +57,20 @@ sources:
     type: journalism
     weight: 0.80
     enabled: true
-    verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 50}
+    verification: {status: verified, checked_at: "2026-11-30", http_status: 200, entry_count: 50}
 
   - id: publico
     name: Público
     url: https://feeds.feedburner.com/PublicoRSS
     homepage: https://www.publico.pt/
-    categories: [portugal]
+    categories: [portugal, politics]
     language: pt
     type: journalism
     weight: 0.80
     enabled: true
     verification:
       status: verified
-      checked_at: "2026-11-25"
+      checked_at: "2026-11-30"
       http_status: 200
       entry_count: 10
       notes: Publisher feed served through FeedBurner.
@@ -116,12 +79,12 @@ sources:
     name: Observador
     url: https://observador.pt/feed/
     homepage: https://observador.pt/
-    categories: [portugal]
+    categories: [portugal, politics]
     language: pt
     type: journalism
     weight: 0.75
     enabled: true
-    verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 51}
+    verification: {status: verified, checked_at: "2026-11-30", http_status: 200, entry_count: 51}
 
   - id: cnn_portugal
     name: CNN Portugal
@@ -132,7 +95,7 @@ sources:
     type: journalism
     weight: 0.80
     enabled: true
-    verification: {status: verified, checked_at: "2026-11-28", http_status: 200, entry_count: 50}
+    verification: {status: verified, checked_at: "2026-11-30", http_status: 200, entry_count: 50}
 
   - id: eco_sapo
     name: ECO — Economia Online
@@ -143,7 +106,29 @@ sources:
     type: journalism
     weight: 0.70
     enabled: true
-    verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 22}
+    verification: {status: verified, checked_at: "2026-11-30", http_status: 200, entry_count: 22}
+
+  - id: dinheiro_vivo
+    name: Dinheiro Vivo
+    url: https://www.dinheirovivo.pt/feed/
+    homepage: https://www.dinheirovivo.pt/
+    categories: [portugal, politics]
+    language: pt
+    type: journalism
+    weight: 0.70
+    enabled: true
+    verification: {status: verified, checked_at: "2026-11-30", http_status: 200, entry_count: 18}
+
+  - id: visao
+    name: Visão
+    url: https://visao.pt/feed/
+    homepage: https://visao.pt/
+    categories: [portugal, politics]
+    language: pt
+    type: journalism
+    weight: 0.75
+    enabled: true
+    verification: {status: verified, checked_at: "2026-11-30", http_status: 200, entry_count: 10}
 
   # -- Politics and economics ----------------------------------------------
   - id: politico_eu
@@ -155,40 +140,7 @@ sources:
     type: journalism
     weight: 0.80
     enabled: true
-    verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 10}
-
-  - id: euractiv
-    name: Euractiv
-    url: https://www.euractiv.com/feed/
-    homepage: https://www.euractiv.com/
-    categories: [politics]
-    language: en
-    type: journalism
-    weight: 0.70
-    enabled: true
-    verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 100}
-
-  - id: ecb_press
-    name: European Central Bank — Press
-    url: https://www.ecb.europa.eu/rss/press.html
-    homepage: https://www.ecb.europa.eu/press/html/index.en.html
-    categories: [politics]
-    language: en
-    type: institution
-    weight: 0.90
-    enabled: true
-    verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 15}
-
-  - id: dinheiro_vivo
-    name: Dinheiro Vivo
-    url: https://www.dinheirovivo.pt/feed/
-    homepage: https://www.dinheirovivo.pt/
-    categories: [portugal, politics]
-    language: pt
-    type: journalism
-    weight: 0.70
-    enabled: true
-    verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 26}
+    verification: {status: verified, checked_at: "2026-11-30", http_status: 200, entry_count: 10}
 
   # -- Artificial intelligence ---------------------------------------------
   - id: mit_tech_review
@@ -200,7 +152,7 @@ sources:
     type: journalism
     weight: 0.80
     enabled: true
-    verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 10}
+    verification: {status: verified, checked_at: "2026-11-30", http_status: 200, entry_count: 10}
 
   - id: ieee_spectrum_ai
     name: IEEE Spectrum — Artificial Intelligence
@@ -211,66 +163,7 @@ sources:
     type: journalism
     weight: 0.85
     enabled: true
-    verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 30}
-
-  - id: techcrunch_ai
-    name: TechCrunch — Artificial Intelligence
-    url: https://techcrunch.com/category/artificial-intelligence/feed/
-    homepage: https://techcrunch.com/category/artificial-intelligence/
-    categories: [ai]
-    language: en
-    type: journalism
-    weight: 0.65
-    enabled: true
-    verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 20}
-
-  - id: deepmind_blog
-    name: Google DeepMind — Blog
-    url: https://deepmind.google/blog/rss.xml
-    homepage: https://deepmind.google/discover/blog/
-    categories: [ai]
-    language: en
-    type: vendor
-    weight: 0.80
-    enabled: true
-    verification:
-      status: verified
-      checked_at: "2026-11-25"
-      http_status: 200
-      entry_count: 100
-      notes: Served gzip-encoded without negotiation; the fetcher decompresses.
-
-  - id: openai_news
-    name: OpenAI — News
-    url: https://openai.com/news/rss.xml
-    homepage: https://openai.com/news/
-    categories: [ai]
-    language: en
-    type: vendor
-    weight: 0.80
-    enabled: true
-    verification:
-      status: verified
-      checked_at: "2026-11-25"
-      http_status: 200
-      entry_count: 1430
-      notes: Large archive; the per-feed entry cap keeps processing bounded.
-
-  - id: arxiv_cs_cv
-    name: arXiv — Computer Vision (cs.CV)
-    url: https://export.arxiv.org/rss/cs.CV
-    homepage: https://arxiv.org/list/cs.CV/recent
-    categories: [ai]
-    language: en
-    type: research
-    weight: 0.80
-    enabled: true
-    verification:
-      status: verified
-      checked_at: "2026-11-25"
-      http_status: 200
-      entry_count: 0
-      notes: Valid feed with no announcements at check time; empty is not a failure.
+    verification: {status: verified, checked_at: "2026-11-30", http_status: 200, entry_count: 30}
 
   # -- Robotics -------------------------------------------------------------
   - id: ieee_spectrum_robotics
@@ -282,7 +175,7 @@ sources:
     type: journalism
     weight: 0.85
     enabled: true
-    verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 30}
+    verification: {status: verified, checked_at: "2026-11-30", http_status: 200, entry_count: 30}
 
   - id: therobotreport
     name: The Robot Report
@@ -293,91 +186,9 @@ sources:
     type: journalism
     weight: 0.70
     enabled: true
-    verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 15}
-
-  - id: techcrunch_robotics
-    name: TechCrunch — Robotics
-    url: https://techcrunch.com/category/robotics/feed/
-    homepage: https://techcrunch.com/category/robotics/
-    categories: [robotics]
-    language: en
-    type: journalism
-    weight: 0.70
-    enabled: true
-    verification: {status: verified, checked_at: "2026-11-28", http_status: 200, entry_count: 20}
-
-  - id: robotics_automation_news
-    name: Robotics & Automation News
-    url: https://roboticsandautomationnews.com/feed/
-    homepage: https://roboticsandautomationnews.com/
-    categories: [robotics]
-    language: en
-    type: journalism
-    weight: 0.65
-    enabled: true
-    verification: {status: verified, checked_at: "2026-11-28", http_status: 200, entry_count: 15}
-
-  - id: robohub
-    name: Robohub
-    url: https://robohub.org/feed/
-    homepage: https://robohub.org/
-    categories: [robotics]
-    language: en
-    type: blog
-    weight: 0.70
-    enabled: true
-    verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 75}
-
-  - id: ros_discourse
-    name: ROS Discourse
-    url: https://discourse.ros.org/latest.rss
-    homepage: https://discourse.ros.org/
-    categories: [robotics]
-    language: en
-    type: aggregator
-    weight: 0.55
-    enabled: true
-    verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 30}
-
-  - id: arxiv_cs_ro
-    name: arXiv — Robotics (cs.RO)
-    url: https://export.arxiv.org/rss/cs.RO
-    homepage: https://arxiv.org/list/cs.RO/recent
-    categories: [robotics]
-    language: en
-    type: research
-    weight: 0.85
-    enabled: true
-    verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 158}
+    verification: {status: verified, checked_at: "2026-11-30", http_status: 200, entry_count: 15}
 
   # -- Energy ---------------------------------------------------------------
-  - id: pv_magazine
-    name: pv magazine
-    url: https://www.pv-magazine.com/feed/
-    homepage: https://www.pv-magazine.com/
-    categories: [energy]
-    language: en
-    type: journalism
-    weight: 0.75
-    enabled: true
-    verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 10}
-
-  - id: windpowermonthly
-    name: Windpower Monthly
-    url: https://www.windpowermonthly.com/rss/news
-    homepage: https://www.windpowermonthly.com/
-    categories: [energy]
-    language: en
-    type: journalism
-    weight: 0.70
-    enabled: true
-    verification:
-      status: verified
-      checked_at: "2026-11-28"
-      http_status: 200
-      entry_count: 20
-      notes: The old /rss endpoint redirected through plain HTTP, which the SSRF policy rejects.
-
   - id: carbonbrief
     name: Carbon Brief
     url: https://www.carbonbrief.org/feed/
@@ -387,34 +198,7 @@ sources:
     type: journalism
     weight: 0.80
     enabled: true
-    verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 12}
-
-  - id: cleantechnica
-    name: CleanTechnica
-    url: https://cleantechnica.com/feed/
-    homepage: https://cleantechnica.com/
-    categories: [energy]
-    language: en
-    type: blog
-    weight: 0.60
-    enabled: true
-    verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 45}
-
-  - id: arxiv_eess_sy
-    name: arXiv — Systems and Control (eess.SY)
-    url: https://export.arxiv.org/rss/eess.SY
-    homepage: https://arxiv.org/list/eess.SY/recent
-    categories: [energy, robotics]
-    language: en
-    type: research
-    weight: 0.80
-    enabled: true
-    verification:
-      status: verified
-      checked_at: "2026-11-25"
-      http_status: 200
-      entry_count: 0
-      notes: Valid feed with no announcements at check time; empty is not a failure.
+    verification: {status: verified, checked_at: "2026-11-30", http_status: 200, entry_count: 12}
 
   # -- Scientific research --------------------------------------------------
   - id: science_org_news
@@ -428,104 +212,44 @@ sources:
     enabled: true
     verification:
       status: verified
-      checked_at: "2026-11-28"
+      checked_at: "2026-11-30"
       http_status: 200
       entry_count: 10
-      notes: RSS 1.0 (RDF) document; replaces nature, which serves an HTML challenge to the container.
+      notes: RSS 1.0 (RDF) document.
 
-  - id: phys_org
-    name: Phys.org
-    url: https://phys.org/rss-feed/
-    homepage: https://phys.org/
-    categories: [scientific]
-    language: en
-    type: aggregator
-    weight: 0.70
+  # -- Football -------------------------------------------------------------
+  - id: abola
+    name: A Bola
+    url: https://www.abola.pt/rss-articles.xml
+    homepage: https://www.abola.pt/
+    categories: [football]
+    language: pt
+    type: journalism
+    weight: 0.80
     enabled: true
-    verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 30}
+    verification: {status: verified, checked_at: "2026-11-30", http_status: 200, entry_count: 100}
 
-  - id: sciencedaily
-    name: ScienceDaily
-    url: https://www.sciencedaily.com/rss/all.xml
-    homepage: https://www.sciencedaily.com/
-    categories: [scientific]
-    language: en
-    type: aggregator
-    weight: 0.65
-    enabled: true
-    verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 60}
-
-  - id: bbc_science
-    name: BBC News — Science and Environment
-    url: https://www.bbc.co.uk/news/science_and_environment/rss.xml
-    homepage: https://www.bbc.co.uk/news/science_and_environment
-    categories: [scientific]
-    language: en
+  - id: record
+    name: Record
+    url: https://www.record.pt/rss
+    homepage: https://www.record.pt/
+    categories: [football]
+    language: pt
     type: journalism
     weight: 0.75
     enabled: true
-    verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 42}
+    verification: {status: verified, checked_at: "2026-11-30", http_status: 200, entry_count: 20}
 
-  # -- Space and aviation ---------------------------------------------------
-  - id: nasa_breaking
-    name: NASA — Breaking News
-    url: https://www.nasa.gov/rss/dyn/breaking_news.rss
-    homepage: https://www.nasa.gov/news/
-    categories: [space]
-    language: en
-    type: institution
-    weight: 0.90
-    enabled: true
-    verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 10}
-
-  - id: spacenews
-    name: SpaceNews
-    url: https://spacenews.com/feed/
-    homepage: https://spacenews.com/
-    categories: [space]
-    language: en
-    type: journalism
-    weight: 0.80
-    enabled: true
-    verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 12}
-
-  - id: space_com
-    name: Space.com
-    url: https://www.space.com/feeds.xml
-    homepage: https://www.space.com/
-    categories: [space]
-    language: en
-    type: journalism
-    weight: 0.65
-    enabled: true
-    verification:
-      status: verified
-      checked_at: "2026-11-28"
-      http_status: 200
-      entry_count: 50
-      notes: ~1 MB document; the old /feeds/all endpoint redirected through plain HTTP.
-
-  - id: nasaspaceflight
-    name: NASASpaceflight
-    url: https://www.nasaspaceflight.com/feed/
-    homepage: https://www.nasaspaceflight.com/
-    categories: [space]
-    language: en
+  - id: maisfutebol
+    name: Maisfutebol
+    url: https://maisfutebol.iol.pt/rss
+    homepage: https://maisfutebol.iol.pt/
+    categories: [football]
+    language: pt
     type: journalism
     weight: 0.70
     enabled: true
-    verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 10}
-
-  - id: ieee_spectrum_aerospace
-    name: IEEE Spectrum — Aerospace
-    url: https://spectrum.ieee.org/feeds/topic/aerospace.rss
-    homepage: https://spectrum.ieee.org/aerospace
-    categories: [space]
-    language: en
-    type: journalism
-    weight: 0.80
-    enabled: true
-    verification: {status: verified, checked_at: "2026-11-25", http_status: 200, entry_count: 30}
+    verification: {status: verified, checked_at: "2026-11-30", http_status: 200, entry_count: 20}
 
   # -- Video picks ----------------------------------------------------------
   # YouTube channel feeds are Atom documents. They are treated as ordinary
@@ -541,7 +265,7 @@ sources:
     enabled: true
     verification:
       status: verified
-      checked_at: "2026-11-28"
+      checked_at: "2026-11-30"
       http_status: 200
       entry_count: 15
       notes: YouTube Atom feed for channel UCHGMBrXUzClgjEzBMei-Jdw.
@@ -557,7 +281,7 @@ sources:
     enabled: true
     verification:
       status: verified
-      checked_at: "2026-11-28"
+      checked_at: "2026-11-30"
       http_status: 200
       entry_count: 15
       notes: YouTube Atom feed for channel UC8qGyNRvqLz0ebSljdsB4jw.

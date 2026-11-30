@@ -61,6 +61,7 @@ Secrets are never logged, never stored in SQLite and never included in
 | `pre_collection_time` | `06:45` | extra local collection |
 | `preparation_time` | `06:55` | must be between pre-collection and publication |
 | `publication_time` | `07:00` | local delivery time |
+| `discord_cleanup_time` | `07:05` | must be after publication and at or before recovery deadline |
 | `recovery_deadline` | `12:00` | must be after publication; exclusive |
 | `startup_catchup_max_age_minutes` | `240` | skip catch-up if the last run is newer |
 | `misfire_grace_seconds` | `900` | APScheduler grace window |
@@ -92,6 +93,7 @@ Secrets are never logged, never stored in SQLite and never included in
 | `retry_max_seconds` | `60` | must be ≥ base |
 | `message_delay_seconds` | `1` | pause between delivered messages (the digest is one message) |
 | `footer_prefix` | `DI` | footer label |
+| `message_retention_days` | `1` | delete this webhook's own digest messages after this many days |
 
 ### `collection`
 
@@ -170,7 +172,7 @@ half-life, source prior, description, positive keywords and negative keywords.
 `publication.max_articles_per_category`. Every enabled category must have at least
 one enabled source. Shipped caps are even so a theme fills whole two-tile rows:
 International 2, Portugal 4, Politics 2, AI 2, Robotics 4, Energy 2, Scientific 2,
-Space 2 and Video Picks 2. Caps are ceilings, not quotas.
+Football 2 and Video Picks 2. Caps are ceilings, not quotas.
 
 ## `interests.yaml`
 

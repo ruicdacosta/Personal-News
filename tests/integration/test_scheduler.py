@@ -10,6 +10,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from apscheduler.triggers.cron import CronTrigger
 
 from daily_intelligence.collectors.http import FetchResult
 from daily_intelligence.configuration import (
@@ -340,6 +341,10 @@ def test_build_scheduler_registers_wall_clock_jobs(
         "maintenance",
         "discord-cleanup",
     }
+    cleanup_job = next(job for job in scheduler.get_jobs() if job.id == "discord-cleanup")
+    assert isinstance(cleanup_job.trigger, CronTrigger)
+    assert "hour='7'" in repr(cleanup_job.trigger)
+    assert "minute='5'" in repr(cleanup_job.trigger)
 
 
 def test_build_scheduler_supports_elapsed_collection(

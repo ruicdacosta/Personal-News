@@ -17,7 +17,7 @@ All notable changes to this project are documented here. The format follows
   `# News — <date>` header in the message content and a small trailing source-health
   note (`DI · N healthy · M failed`). Preferred layout is one coloured embed per
   category with two-column inline story tiles — a category tag, clickable headline,
-  compact thirty-word description, source, age and timestamp — plus invisible blank
+  compact fifty-word description, source, age and timestamp — plus invisible blank
   fields that pad each row, followed by a small thumbnail strip for the two YouTube
   stories. Long editions shorten metadata first, then try a shared grid and finally
   one embed per non-empty category, overflowing the earliest categories into the
@@ -139,8 +139,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The feed inventory was curated to 22 enabled sources. International and Portugal
+  now use established outlets (BBC, Guardian, The Economist; RTP, Público,
+  Observador, CNN Portugal, ECO, Dinheiro Vivo, Visão) and a smaller high-signal
+  specialist set remains for AI, Robotics, Energy and Scientific research. Long-tail
+  niche feeds were removed. A live pass on 2026-11-30 reported all 22 sources
+  healthy; Jornal de Notícias and `o JOGO` were not added because no usable RSS
+  endpoint could be found.
+- Space was replaced by Football (category 7, `FOOT` tag, two stories per edition,
+  at most one per source), sourced from A Bola, Record and Maisfutebol.
+- Discord message retention changed from seven days to one day, and the automatic
+  cleanup now runs at `scheduler.discord_cleanup_time` (07:05 Lisbon time, just
+  after the 07:00 publication) instead of a hardcoded 03:45. Existing messages are
+  left for the scheduler to delete; no manual production deletion was performed.
 - Per-category story caps are now even: International 2, Portugal 4, Politics 2,
-  AI 2, Robotics 4, Energy 2, Scientific 2, Space 2 and Video Picks 2. Every
+  AI 2, Robotics 4, Energy 2, Scientific 2, Football 2 and Video Picks 2. Every
   category therefore fills whole two-tile rows without a half-empty line. The
   global eligibility floor drops from 55 to 40 so those ceilings are reachable;
   caps remain ceilings and the best-scoring stories are still chosen first.
@@ -166,4 +179,5 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 
 - Story descriptions were capped at thirty words but the digest could silently
-  drop to ten; the preferred style now keeps thirty words when the edition fits.
+  drop to ten; the default and preferred style now keep fifty words when the
+  edition fits, then shorten metadata through a graded fallback ladder.

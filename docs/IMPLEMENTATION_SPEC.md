@@ -31,6 +31,7 @@ gateway, inbound ports.
 | Extra collection | 06:45 local |
 | Preparation | 06:55 local |
 | Publication | 07:00 local |
+| Discord message cleanup | 07:05 local, just after publication |
 | Recovery deadline | 12:00 local, exclusive |
 | Output language | English |
 | Categories | nine, see §4 |
@@ -70,11 +71,12 @@ clock, HTTP transport and publisher injected.
 ## 4. Categories
 
 `international`, `portugal`, `politics`, `ai`, `robotics`, `energy`,
-`scientific`, `space`. Each carries display name, order, enabled flag, colour,
-feed associations, positive and negative keywords (English and Portuguese),
-priority, per-category maximum, score threshold, age limit, freshness half-life
-and diversity rules. Four is a ceiling, never a quota. A story appears in at most
-one category per edition, and at most once per edition overall.
+`scientific`, `football`, `video_picks`. Each carries display name, order,
+enabled flag, colour, feed associations, positive and negative keywords (English
+and Portuguese), priority, per-category maximum, score threshold, age limit,
+freshness half-life and diversity rules. Shipped caps are even (two or four) so a
+theme fills whole two-tile rows; they are ceilings, never quotas. A story appears
+in at most one category per edition, and at most once per edition overall.
 
 ## 5. Collection and normalisation
 
@@ -195,9 +197,9 @@ controls the exact tile size and may stack inline fields on mobile.
 
 Header: local date only; counts, edition ID, per-source health and degraded
 notice were removed from the headline. Each story: clickable headline (compact,
-thirty words by default), source, age, preprint marker where relevant, alternate
+fifty words by default), source, age, preprint marker where relevant, alternate
 source links when space allows. The compact description heuristic truncates to
-thirty words. Ages are measured from the edition preparation time, except for a
+fifty words. Ages are measured from the edition preparation time, except for a
 backdated edition whose newest selected article was published later — there the
 newest publication time is the reference so ages stay meaningful and non-negative.
 
@@ -217,9 +219,10 @@ deadline. Exactly-once delivery is impossible with Discord webhooks and is not
 claimed. Operator reconciliation (`reconcile-delivery`) records audit state.
 
 **Message retention.** A webhook can delete only its own messages. Confirmed
-digest messages older than `publication.discord.message_retention_days` (default 7)
-are deleted through `DELETE /webhooks/<id>/<token>/messages/<message_id>` by a
-daily `discord-cleanup` job and by the manual `cleanup-messages` command (which
+digest messages older than `publication.discord.message_retention_days` (shipped
+value 1) are deleted through `DELETE /webhooks/<id>/<token>/messages/<message_id>`
+by a daily `discord-cleanup` job at `scheduler.discord_cleanup_time` (07:05, just
+after publication) and by the manual `cleanup-messages` command (which
 requires `--dry-run` or `--confirm`). A 404 counts as confirmed; successful
 deletions become `deleted` in the outbox, failed ones stay `confirmed` for a later
 pass. No other Discord content is touched.

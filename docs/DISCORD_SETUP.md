@@ -113,8 +113,9 @@ edition state and message states.
 ## Automatic message cleanup
 
 The webhook can delete only messages it created. A daily job (`discord-cleanup`,
-03:45 Lisbon time) deletes this webhook's confirmed digest messages older than
-`publication.discord.message_retention_days` (default 7). Each deletion is
+07:05 Lisbon time, just after publication) deletes this webhook's confirmed digest
+messages older than `publication.discord.message_retention_days` (shipped value 1).
+Each deletion is
 recorded locally as `deleted`; a 404 means the message was already removed and is
 treated as success. Nothing else in the channel is touched.
 
@@ -141,7 +142,7 @@ anything when publication is unarmed or no production webhook resolves.
   shared grid, then falls back to one embed per category with continuation lines
   in the message content.
 - Each tile: short category tag, clickable headline, source, age, absolute
-  timestamp, compact thirty-word description, preprint marker where relevant, and
+  timestamp, compact fifty-word description, preprint marker where relevant, and
   alternate-source links when the message fits.
 - Limits: 2,000 characters per message, 10 embeds per message, 25 fields per
   embed and 6,000 characters of embed text per message. Discord controls the exact

@@ -447,54 +447,55 @@ categories:
         - pseudoscience
         - flat earth
 
-  - id: space
-    name: Space and Aviation
+  - id: football
+    name: Football
     order: 7
     enabled: true
-    color: "#34495E"
+    color: "#2E8B57"
     priority: 0.45
     max_articles: 2
     min_score: null
-    max_age_hours: 120
-    half_life_hours: 60
-    max_per_source: null
+    max_age_hours: 48
+    half_life_hours: 24
+    max_per_source: 1
     source_prior: 0.72
-    description: Aerospace, satellites, aviation and exploration.
+    description: Football news, matches, competitions and clubs, primarily from Portuguese sports outlets.
     keywords:
       positive:
-        - nasa
-        - european space agency
-        - satellite
-        - spacecraft
-        - rocket launch
-        - orbit
-        - lunar
-        - mars
-        - international space station
-        - astronaut
-        - space station
-        - reentry
-        - space debris
-        - constellation
-        - aviation
-        - aircraft
-        - airline
-        - aerospace
-        - flight test
-        - satélite
-        - lançamento
-        - foguete
-        - órbita
-        - astronauta
-        - aviação
-        - aeroespacial
+        - football
+        - soccer
+        - premier league
+        - liga dos campeões
+        - champions league
+        - liga europa
+        - europa league
+        - taça de portugal
+        - taça da liga
+        - seleção nacional
+        - national team
+        - world cup
+        - euro 2026
+        - futebol
+        - i liga
+        - liga portugal
+        - benfica
+        - sporting
+        - fc porto
+        - braga
+        - cristiano ronaldo
+        - golos
+        - gols
+        - jogo
+        - match
+        - transferência
+        - treinador
       negative:
         - horoscope
         - celebrity
         - lottery
         - giveaway
-        - flight deal
-        - match report
+        - recipe
+        - fashion week
         - transfer rumour
 
   - id: video_picks

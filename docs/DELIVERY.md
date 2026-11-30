@@ -34,7 +34,7 @@ on desktop. Invisible blank fields fill Discord's third inline slot, so the tile
 read as pairs; each category is already visually separate because it owns an embed.
 Shipped per-category caps are even (two or four stories), so every theme fills
 whole rows without a gap. Each tile carries a short category tag, clickable
-headline, compact (thirty-word) description with source and age, and an absolute
+headline, compact (fifty-word) description with source and age, and an absolute
 timestamp. YouTube stories use a small strip of thumbnail cards after the category
 embeds and are never duplicated. When the edition does not fit the 10-embed,
 25-field-per-embed or 6,000-character embed-text budget, the builder first tries
@@ -149,7 +149,7 @@ already `published`. `test-webhook` only ever uses
 
 Discord webhooks can delete only messages they created. The cleanup pass selects
 rows in state `confirmed` with a `sent_at` (or `created_at` fallback) older than
-`publication.discord.message_retention_days` (default 7), calls
+`publication.discord.message_retention_days` (shipped value 1), calls
 `DELETE /webhooks/<id>/<token>/messages/<message_id>` for each, and marks a
 successful deletion `deleted` in the outbox. A 404 is treated as confirmed (the
 message is already gone); a failed deletion leaves the row `confirmed` so a later
@@ -164,8 +164,9 @@ python -m daily_intelligence cleanup-messages --confirm
 ```
 
 `cleanup-messages` refuses to run without `--dry-run` or `--confirm`. The
-scheduled `discord-cleanup` job runs at 03:45 Lisbon time under the `maintenance`
-lock; it requires a production webhook and skips silently when none is configured.
+scheduled `discord-cleanup` job runs at `scheduler.discord_cleanup_time` (07:05
+Lisbon time, just after publication) under the `maintenance` lock; it requires a
+production webhook and skips silently when none is configured.
 Deletion outcomes are classified like sends: connect failures and `429` are
 retryable, uncertain `5xx` are ambiguous, and only success/404 marks `deleted`.
 

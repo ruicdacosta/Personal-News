@@ -38,7 +38,7 @@ UTC.
 | deadline | 12:00 | mark still-unpublished editions `missed` |
 | heartbeat | every 60 s | update `scheduler.heartbeat` |
 | maintenance | 03:30 | retention cleanup and backup |
-| discord-cleanup | 03:45 | delete this webhook's digest messages older than retention |
+| discord-cleanup | 07:05 | delete this webhook's digest messages older than retention (after publication) |
 
 `collection_mode: wall_clock` requires `collection_interval_minutes` to divide
 1440. Use `collection_mode: elapsed` with an `IntervalTrigger` for intervals that
@@ -96,9 +96,10 @@ daily-intelligence cleanup --json
 
 Webhook messages are a separate concern: `cleanup-messages` deletes only this
 webhook's own confirmed digest messages older than
-`publication.discord.message_retention_days` (default 7), leaving the local
-delivery rows as `deleted`. It runs daily at 03:45 and accepts `--dry-run` or
-`--confirm`. See `docs/DELIVERY.md`.
+`publication.discord.message_retention_days` (shipped value 1), leaving the local
+delivery rows as `deleted`. It runs daily at `scheduler.discord_cleanup_time`
+(07:05, just after publication) and accepts `--dry-run` or `--confirm`. See
+`docs/DELIVERY.md`.
 
 ## Backup and restore
 

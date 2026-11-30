@@ -458,9 +458,10 @@ class SchedulerService:
             CronTrigger(hour=3, minute=30, timezone=self._config.timezone),
             "maintenance",
         )
+        cleanup = parse_time_of_day(scheduler_settings.discord_cleanup_time)
         add(
             self._job_discord_cleanup,
-            CronTrigger(hour=3, minute=45, timezone=self._config.timezone),
+            CronTrigger(hour=cleanup.hour, minute=cleanup.minute, timezone=self._config.timezone),
             "discord-cleanup",
         )
         return scheduler

@@ -25,7 +25,7 @@ EDITION_DATE = "2026-11-25"
 def make_configuration(config_dir: Path) -> Configuration:
     config = load_config(config_dir, environ={})
     by_id = config.source_by_id()
-    ids = ("bbc_world", "guardian_world", "nasa_breaking")
+    ids = ("bbc_world", "guardian_world", "science_org_news")
     return replace(config, sources=tuple(by_id[source_id] for source_id in ids))
 
 
@@ -90,9 +90,9 @@ def seed(config: Configuration, database: Database) -> tuple[Repository, dict[st
         "guardian_world": [
             _entry(shared_title, "https://guardian.example/story", "guardian-1"),
         ],
-        "nasa_breaking": [
+        "science_org_news": [
             _entry(
-                "NASA satellite reaches lunar orbit",
+                "Research team maps lunar surface from orbit",
                 "https://nasa.example/story",
                 "nasa-1",
                 summary="<p>The spacecraft entered a stable lunar orbit.</p>",
