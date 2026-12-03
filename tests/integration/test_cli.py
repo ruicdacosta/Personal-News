@@ -100,7 +100,7 @@ def test_stats_after_migration(
     monkeypatch.setenv("DI_DATABASE_PATH", str(path))
     assert main(["--config-dir", str(config_dir), "stats"]) == 0
     output = capsys.readouterr().out
-    assert "schema version : 1" in output
+    assert "schema version : 2" in output
 
 
 def test_stats_before_migration_fails(

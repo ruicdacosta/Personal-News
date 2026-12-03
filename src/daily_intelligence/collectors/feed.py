@@ -13,12 +13,15 @@ import time
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from html.parser import HTMLParser
 from typing import Any
+from urllib.parse import urljoin
 
 import feedparser
 
 from daily_intelligence.errors import ParseError
 from daily_intelligence.processing.text import normalize_unicode, truncate_words
+from daily_intelligence.processing.urls import is_safe_link
 
 MAX_TITLE_LENGTH = 500
 MAX_SUMMARY_LENGTH = 8000
@@ -162,13 +165,64 @@ def _entry_tags(entry: dict[str, object]) -> tuple[str, ...]:
     return tuple(tags[:MAX_TAGS])
 
 
+class _FirstImageParser(HTMLParser):
+    """Collect the first image source from an HTML fragment."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.src: str | None = None
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if self.src is not None or tag.lower() != "img":
+            return
+        values = {key.lower(): value for key, value in attrs if value}
+        for key in ("src", "data-src"):
+            candidate = (values.get(key) or "").strip()
+            if candidate:
+                self.src = candidate
+                return
+
+
+def _entry_summary_image(entry: dict[str, object]) -> str | None:
+    """Return the first ``<img>`` URL embedded in the entry's summary/content."""
+    fragments: list[object] = [entry.get("summary"), entry.get("description")]
+    content = entry.get("content")
+    if isinstance(content, list):
+        fragments.extend(
+            block.get("value")
+            for block in content
+            if isinstance(block, dict) and block.get("value")
+        )
+    for fragment in fragments:
+        if not isinstance(fragment, str) or "<img" not in fragment.lower():
+            continue
+        parser = _FirstImageParser()
+        parser.feed(fragment)
+        if parser.src:
+            return parser.src
+    return None
+
+
+def _safe_entry_image(entry: dict[str, object], candidate: object) -> str | None:
+    value = str(candidate or "").strip()
+    if not value:
+        return None
+    base = _entry_link(entry)
+    if not base:
+        guid = str(entry.get("guid") or entry.get("id") or "")
+        base = guid if guid.startswith(("http://", "https://")) else None
+    resolved = urljoin(base, value) if base else value
+    return resolved if is_safe_link(resolved) else None
+
+
 def _entry_image(entry: dict[str, object]) -> str | None:
+    candidates: list[object] = []
     for key in ("media_content", "media_thumbnail"):
         blocks = entry.get(key)
         if isinstance(blocks, list):
             for block in blocks:
                 if isinstance(block, dict) and block.get("url"):
-                    return str(block["url"])
+                    candidates.append(block["url"])
     links = entry.get("links")
     if isinstance(links, list):
         for candidate in links:
@@ -177,7 +231,12 @@ def _entry_image(entry: dict[str, object]) -> str | None:
             if candidate.get("rel") == "enclosure" and str(candidate.get("type", "")).startswith(
                 "image/"
             ):
-                return str(candidate.get("href") or "") or None
+                candidates.append(candidate.get("href"))
+    candidates.append(_entry_summary_image(entry))
+    for candidate in candidates:
+        resolved = _safe_entry_image(entry, candidate)
+        if resolved is not None:
+            return resolved
     return None
 
 

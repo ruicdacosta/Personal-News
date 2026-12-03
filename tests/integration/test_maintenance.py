@@ -143,8 +143,8 @@ def test_backup_is_consistent_and_verifiable(
     path = Path(report.path)
     assert path.exists()
     assert path.stat().st_size > 0
-    assert report.schema_version == 1
-    assert verify_database(path) == 1
+    assert report.schema_version == 2
+    assert verify_database(path) == 2
     assert path.parent == Path(configuration.settings.storage.backup_dir)
 
 
@@ -199,8 +199,8 @@ def test_restore_replaces_the_live_database(
 
     report = service.restore(backup.path, confirm=True)
 
-    assert report.schema_before == 1
-    assert report.schema_after == 1
+    assert report.schema_before == 2
+    assert report.schema_after == 2
     assert database.connect().execute("SELECT COUNT(*) AS n FROM articles").fetchone()["n"] == 3
     assert database.get_state("maintenance.last_restore_at") is not None
 

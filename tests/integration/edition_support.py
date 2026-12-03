@@ -61,6 +61,7 @@ def _entry(
     *,
     summary: str | None = None,
     published_at: datetime | None = None,
+    image_url: str | None = None,
 ) -> ParsedEntry:
     return ParsedEntry(
         title=title,
@@ -70,6 +71,7 @@ def _entry(
         summary_html=summary,
         published_at=published_at or NOW - timedelta(hours=1),
         updated_at=None,
+        image_url=image_url,
     )
 
 
@@ -85,10 +87,16 @@ def seed(config: Configuration, database: Database) -> tuple[Repository, dict[st
                 "https://bbc.example/story?utm_source=rss",
                 "bbc-1",
                 summary="<p>World leaders signed a new <b>climate treaty</b> today.</p>",
+                image_url="https://cdn.example/climate.jpg",
             ),
         ],
         "guardian_world": [
-            _entry(shared_title, "https://guardian.example/story", "guardian-1"),
+            _entry(
+                shared_title,
+                "https://guardian.example/story",
+                "guardian-1",
+                image_url="https://cdn.example/climate-guardian.jpg",
+            ),
         ],
         "science_org_news": [
             _entry(

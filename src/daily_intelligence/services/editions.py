@@ -24,6 +24,7 @@ from daily_intelligence.database.repository import Repository
 from daily_intelligence.processing.selection import SelectedStory
 from daily_intelligence.processing.urls import is_safe_link
 from daily_intelligence.publishers.discord import (
+    Badge,
     DigestCategory,
     DigestEdition,
     DigestStory,
@@ -114,7 +115,7 @@ def _message_kind(value: str) -> Literal["digest", "header", "category"]:
     return "digest"
 
 
-def _digest_story(story: SelectedStory) -> DigestStory:
+def _digest_story(story: SelectedStory, badge: Badge) -> DigestStory:
     article = story.article
     return DigestStory(
         title=article.title,
@@ -125,7 +126,24 @@ def _digest_story(story: SelectedStory) -> DigestStory:
         language=article.language,
         is_preprint=article.is_preprint,
         alternate_urls=_safe_alternates(story.alternate_urls),
+        image_url=article.image_url,
+        badge=badge,
+        rank=story.rank,
     )
+
+
+def _story_badge(story: SelectedStory, known: frozenset[str]) -> Badge:
+    if story.article.fingerprint in known or story.article.revised_at is not None:
+        return "update"
+    return "new"
+
+
+def _stored_badge(value: object) -> Badge | None:
+    if value == "new":
+        return "new"
+    if value == "update":
+        return "update"
+    return None
 
 
 def outbox_rows(
@@ -263,6 +281,7 @@ class EditionService:
                 footer_prefix=self._footer_prefix,
                 username=self._username,
                 now=self._age_reference_for_rows(edition, rows),
+                include_images=self._include_images,
             )
         return EditionView(edition=edition, articles=rows, digest=digest, messages=messages)
 
@@ -280,6 +299,7 @@ class EditionService:
             footer_prefix=self._footer_prefix,
             username=self._username,
             now=self._age_reference_for_rows(edition, rows),
+            include_images=self._include_images,
         )
 
     # -- internals ----------------------------------------------------------
@@ -302,6 +322,10 @@ class EditionService:
     @property
     def _username(self) -> str:
         return self._config.settings.publication.discord.username
+
+    @property
+    def _include_images(self) -> bool:
+        return self._config.settings.publication.include_images
 
     def _resolve_date(self, edition_date: str | None, now: datetime) -> date:
         if edition_date is not None:
@@ -329,7 +353,11 @@ class EditionService:
             cutoff = prepared_at
         healthy, failed = self._repository.source_health_counts()
 
-        categories = self._digest_categories(stories)
+        known = self._repository.known_story_fingerprints(
+            tuple(story.article.fingerprint for story in stories)
+        )
+        badges = {story.article.id: _story_badge(story, known) for story in stories}
+        categories = self._digest_categories(stories, badges)
         digest = DigestEdition(
             id=edition_id,
             edition_date=date_text,
@@ -349,8 +377,9 @@ class EditionService:
             footer_prefix=self._footer_prefix,
             username=self._username,
             now=age_reference,
+            include_images=self._include_images,
         )
-        articles = tuple(self._article_row(story) for story in stories)
+        articles = tuple(self._article_row(story, badges[story.article.id]) for story in stories)
         history = tuple(self._history_row(story, date_text, prepared_at) for story in stories)
         edition = {
             "id": edition_id,
@@ -380,10 +409,14 @@ class EditionService:
             messages=messages,
         )
 
-    def _digest_categories(self, stories: tuple[SelectedStory, ...]) -> tuple[DigestCategory, ...]:
+    def _digest_categories(
+        self, stories: tuple[SelectedStory, ...], badges: dict[str, Badge]
+    ) -> tuple[DigestCategory, ...]:
         by_category: dict[str, list[DigestStory]] = {}
         for story in stories:
-            by_category.setdefault(story.category_id, []).append(_digest_story(story))
+            by_category.setdefault(story.category_id, []).append(
+                _digest_story(story, badges[story.article.id])
+            )
         categories: list[DigestCategory] = []
         for category in self._config.enabled_categories():
             items = by_category.get(category.id)
@@ -400,7 +433,7 @@ class EditionService:
             )
         return tuple(categories)
 
-    def _article_row(self, story: SelectedStory) -> dict[str, Any]:
+    def _article_row(self, story: SelectedStory, badge: Badge) -> dict[str, Any]:
         article = story.article
         alternates = _safe_alternates(story.alternate_urls)
         return {
@@ -416,6 +449,8 @@ class EditionService:
             "language": article.language,
             "is_preprint": 1 if article.is_preprint else 0,
             "alternate_links_json": json.dumps(list(alternates)) if alternates else None,
+            "image_url_snapshot": article.image_url,
+            "badge_snapshot": badge,
         }
 
     def _history_row(
@@ -462,6 +497,9 @@ class EditionService:
                     language=row["language"],
                     is_preprint=bool(row["is_preprint"]),
                     alternate_urls=alternates,
+                    image_url=row.get("image_url_snapshot"),
+                    badge=_stored_badge(row.get("badge_snapshot")),
+                    rank=int(row["rank"]),
                 )
             )
 

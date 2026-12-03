@@ -102,6 +102,8 @@ def test_changed_content_marks_the_occurrence_as_an_update(database: Database) -
     row = database.connect().execute("SELECT title, is_update FROM article_occurrences").fetchone()
     assert row["title"] == "Revised"
     assert row["is_update"] == 1
+    article = database.connect().execute("SELECT revised_at FROM articles").fetchone()
+    assert article["revised_at"] == "2026-11-25T07:00:00Z"
 
 
 def test_missing_description_is_filled_later(database: Database) -> None:

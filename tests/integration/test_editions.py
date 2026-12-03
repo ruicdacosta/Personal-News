@@ -63,6 +63,8 @@ def test_prepare_freezes_edition_snapshots_history_and_outbox(
     assert all(row["url_snapshot"].startswith("https://") for row in rows)
     assert all(row["source_name_snapshot"] for row in rows)
     assert all(row["published_at_snapshot"] for row in rows)
+    assert {row["badge_snapshot"] for row in rows} == {"new"}
+    assert any(row["image_url_snapshot"] for row in rows)
 
     history = database.connect().execute("SELECT * FROM story_history").fetchall()
     assert len(history) == 2
@@ -176,6 +178,61 @@ def test_preview_prefers_the_frozen_outbox(
         message["payload_hash"] for message in outbox
     ]
     assert database.connect().execute("SELECT COUNT(*) AS n FROM editions").fetchone()["n"] == 1
+
+
+def test_revised_article_is_snapshotted_with_an_update_badge(
+    configuration: Configuration,
+    database: Database,
+    frozen_clock: FrozenClock,
+) -> None:
+    repository, ids = seed(configuration, database)
+    with database.transaction() as connection:
+        connection.execute(
+            "UPDATE articles SET revised_at = ? WHERE id = ?",
+            ("2026-11-25T06:30:00Z", ids["Research team maps lunar surface from orbit"]),
+        )
+    result = EditionService(configuration, repository, clock=frozen_clock).prepare()
+    rows = repository.edition_articles(result.edition["id"])
+    revised = [
+        row
+        for row in rows
+        if row["article_id"] == ids["Research team maps lunar surface from orbit"]
+    ]
+    assert revised[0]["badge_snapshot"] == "update"
+    payload = json.loads(repository.outbox(result.edition["id"])[0]["payload_json"])
+    assert any(
+        field["name"].startswith("UPDATE · ")
+        for embed in payload.get("embeds", [])
+        for field in embed.get("fields", [])
+    )
+
+
+def test_expected_messages_rebuilds_the_frozen_payload_after_live_state_changes(
+    configuration: Configuration,
+    database: Database,
+    frozen_clock: FrozenClock,
+) -> None:
+    repository, _ = seed(configuration, database)
+    service = EditionService(configuration, repository, clock=frozen_clock)
+    prepared = service.prepare()
+    before = service.expected_messages(EDITION_DATE)
+    payload = before[0].payload
+    rendered = json.dumps(payload, ensure_ascii=False)
+    assert "thumbnail" in rendered
+    assert "NEW · " in rendered
+
+    with database.transaction() as connection:
+        connection.execute("UPDATE articles SET revised_at = '2026-11-25T08:00:00Z'")
+        connection.execute("DELETE FROM story_history")
+
+    after = service.expected_messages(EDITION_DATE)
+    assert [message.payload_hash for message in after] == [
+        message.payload_hash for message in before
+    ]
+    outbox = repository.outbox(prepared.edition["id"])
+    assert [message.payload_hash for message in after] == [
+        str(message["payload_hash"]) for message in outbox
+    ]
 
 
 def test_empty_edition_has_a_single_header_message(

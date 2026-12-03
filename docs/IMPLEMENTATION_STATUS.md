@@ -5,7 +5,7 @@ Updated at every milestone. `docs/IMPLEMENTATION_SPEC.md` is the contract.
 
 - Version: 0.1.0 (development)
 - Branch: `feat/daily-intelligence-mvp`
-- Last updated: 2026-11-30
+- Last updated: 2026-12-02
 
 ## Milestones
 
@@ -92,6 +92,7 @@ is recorded below.
 | D51 | Football replaces Space as category 7 (`max_articles: 2`, `max_per_source: 1`, `FOOT` tag) using A Bola, Record and Maisfutebol; `o JOGO` and Jornal de Notícias were excluded | the owner chose football over space and asked for those three football outlets; neither `o JOGO` nor JN exposes a usable RSS endpoint after probing their candidate paths and sitemaps, and guessed scrapers were refused | yes |
 | D52 | The digest cleanup time is configurable as `scheduler.discord_cleanup_time` (07:05) with validation that it follows publication and precedes the recovery deadline | the owner chose a daily cleanup just after the 07:00 send; the previous hardcoded 03:45 could leave yesterday's message visible all morning | yes |
 | D53 | YouTube thumbnails are preserved in a separate video strip rather than as story tiles; the strip and the 8 category embeds reach Discord's 10-embed limit exactly | inline fields cannot carry images; an oversized edition shortens story styles first, then falls back to the shared grid rather than splitting into multiple messages | yes |
+| D54 | Digest images are category-level thumbnails, chosen from the highest-ranked story with a safe image; stories and video cards carry `NEW`/`UPDATE` badges. Feed images come from media metadata, enclosures or the summary `<img>`, never from fetching article pages. `articles.revised_at` is sticky, and both the image URL and badge are frozen in `edition_articles`. | inline fields cannot carry per-story images and the 10-embed budget is already full; snapshotting keeps `expected_messages()` and reconciliation hashes stable after live state changes | yes |
 
 ## Verification evidence
 
@@ -173,6 +174,9 @@ is recorded below.
 | 2026-11-30 | curation preview | live `collect` then `preview --date 2026-11-30 --json` on a throwaway DB | 22/22 sources collected, 648 articles, 0 failed; one message, 19-char header, 10 embeds (8 titled categories plus 2 video cards), 18 tiles on whole rows where caps were reached, 5,747/6,000 embed text, 2 unchanged YouTube thumbnails, all descriptions within 50 words, all Discord limits respected |
 | 2026-11-30 | cleanup schedule | `pytest tests/unit/test_configuration.py tests/integration/test_scheduler.py` | `discord_cleanup_time` validated after publication and before deadline; `discord-cleanup` registered for 07:05 Europe/Lisbon |
 | 2026-11-30 | homeserver redeployment | `hs check`, `hs up daily-intelligence`, `docker ps`, `docker logs`, read-only SQLite query | all compose files valid; image rebuilt and container healthy with no published ports and the local `compose.yaml` customizations preserved; scheduler registered all jobs including `discord-cleanup` with next fire 2026-12-01 07:05; startup found today's edition already published and sent/deleted nothing; 2026-11-28/29/30 messages remain `confirmed` |
+| 2026-12-02 | digest media/badges gate | `ruff check src tests`, `ruff format --check src tests`, `mypy src`, `pytest -q` | all checks passed; 71 files formatted; 38 source files typed; 352 tests collected and passing |
+| 2026-12-02 | digest media/badges preview | `preview --date 2026-11-28 --json` on a throwaway copy with editions, outbox and history reset | one message, 9 embeds (7 category embeds plus 2 video cards), 20 stories; 5 of 7 category thumbnails present and 2 omitted cleanly when no story had an image; every tile carried a `NEW` badge; 2 YouTube thumbnails; 10-embed limit and two-column blank spacers preserved |
+| 2026-12-02 | update badge path | `pytest tests/integration/test_editions.py tests/integration/test_repository_articles.py` | sticky `articles.revised_at` is set on a content change, snapshotted as `update`, rendered as an `UPDATE ·` tile prefix, and frozen payload hashes stay identical after live article/history mutation |
 
 | 2026-11-25 | dev image | `docker build --target dev -t daily-intelligence-dev .` | built |
 | 2026-11-25 | runtime image | `docker build --target runtime -t daily-intelligence:0.1.0 .` | built |

@@ -76,7 +76,7 @@ Secrets are never logged, never stored in SQLite and never included in
 | `destination_alias` | `primary` | part of edition uniqueness; changing it starts a new history |
 | `max_articles_per_category` | `4` | ceiling, never a quota; kept even to fill two-tile rows |
 | `max_daily_articles` | `32` | ceiling |
-| `include_images` | `false` | images are not fetched in the MVP |
+| `include_images` | `true` | add a category thumbnail from the lead story that has a safe image; set `false` to omit them |
 
 ### `publication.discord`
 

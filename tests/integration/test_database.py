@@ -19,8 +19,8 @@ from daily_intelligence.utils.timeutil import format_utc
 def test_migrate_empty_database(tmp_path: Path) -> None:
     database = Database(tmp_path / "news.sqlite3")
     applied = database.migrate()
-    assert applied == (1,)
-    assert database.schema_version() == 1
+    assert applied == (1, 2)
+    assert database.schema_version() == 2
     rows = (
         database.connect()
         .execute("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
@@ -43,7 +43,7 @@ def test_migrate_is_idempotent(tmp_path: Path) -> None:
     database = Database(tmp_path / "news.sqlite3")
     database.migrate()
     assert database.migrate() == ()
-    assert database.schema_version() == 1
+    assert database.schema_version() == 2
     database.close()
 
 

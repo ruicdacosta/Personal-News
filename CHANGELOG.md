@@ -8,6 +8,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Digest media and badges: category embeds can carry the lead story's safe
+  thumbnail, and every story tile or video card is labelled `NEW` or `UPDATE`
+  from retained story history plus the sticky article revision timestamp.
+  Feed parsing now also extracts the first image from the summary/content HTML
+  and image enclosures. The frozen `edition_articles` snapshot stores the image
+  URL and badge so `expected_messages()` and payload reconciliation stay stable.
 - Homeserver deployment note: the long-running scheduler runs from
   `/srv/homeserver/daily-intelligence` as a registered `hs` stack with a 600
   `.env`, bind-mounted SQLite data, no published ports, central restic backup and

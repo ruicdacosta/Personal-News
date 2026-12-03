@@ -160,7 +160,7 @@ class PublicationSection(_StrictModel):
     destination_alias: str = Field(default="primary", pattern=r"^[a-z0-9][a-z0-9_-]{0,31}$")
     max_articles_per_category: int = Field(default=4, ge=1, le=50)
     max_daily_articles: int = Field(default=32, ge=1, le=200)
-    include_images: bool = False
+    include_images: bool = True
     discord: DiscordSection = Field(default_factory=DiscordSection)
 
 

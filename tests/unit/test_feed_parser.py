@@ -129,3 +129,47 @@ def test_skips_entries_without_a_title() -> None:
     )
     feed = parse_feed(content)
     assert [entry.title for entry in feed.entries] == ["Kept"]
+
+
+def test_extracts_and_resolves_the_first_description_image() -> None:
+    content = (
+        b"<rss version='2.0'><channel><title>Images</title>"
+        b"<item><title>With image</title>"
+        b"<link>https://example.com/news/story</link>"
+        b"<description><![CDATA[<p>Lead</p><img src='/media/lead.jpg'/>"
+        b"<img src='/media/second.jpg'/>]]></description></item>"
+        b"</channel></rss>"
+    )
+    entry = parse_feed(content).entries[0]
+    assert entry.image_url == "https://example.com/media/lead.jpg"
+
+
+def test_extracts_an_image_enclosure_and_ignores_unsafe_images() -> None:
+    content = (
+        b"<rss version='2.0'><channel><title>Images</title>"
+        b"<item><title>Enclosure</title><link>https://example.com/a</link>"
+        b"<enclosure url='https://cdn.example/a.jpg' type='image/jpeg' length='1'/>"
+        b"</item>"
+        b"<item><title>Unsafe</title><link>https://example.com/b</link>"
+        b"<description><![CDATA[<img src='javascript:alert(1)'/>]]></description>"
+        b"</item>"
+        b"</channel></rss>"
+    )
+    first, second = parse_feed(content).entries
+    assert first.image_url == "https://cdn.example/a.jpg"
+    assert second.image_url is None
+
+
+def test_rejects_unsafe_media_and_resolves_relative_media_urls() -> None:
+    content = (
+        b"<rss version='2.0' xmlns:media='http://search.yahoo.com/mrss/'>"
+        b"<channel><title>Media images</title>"
+        b"<item><title>Unsafe media</title><link>https://example.com/a</link>"
+        b"<media:content url='javascript:alert(1)'/></item>"
+        b"<item><title>Relative media</title><link>https://example.com/news/b</link>"
+        b"<media:thumbnail url='/media/thumb.jpg'/></item>"
+        b"</channel></rss>"
+    )
+    first, second = parse_feed(content).entries
+    assert first.image_url is None
+    assert second.image_url == "https://example.com/media/thumb.jpg"

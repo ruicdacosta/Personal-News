@@ -333,6 +333,10 @@ class Repository:
                 )
                 if changed is True:
                     updated_articles += 1
+                    connection.execute(
+                        "UPDATE articles SET revised_at = ? WHERE id = ?",
+                        (now_text, article_id),
+                    )
                 elif changed is False:
                     unchanged_articles += 1
 
@@ -563,7 +567,7 @@ class Repository:
             WITH ranked AS (
                 SELECT a.id, a.title, a.normalized_title, a.title_hash,
                        a.canonical_url, a.canonical_url_hash, a.original_url,
-                       a.description_text,
+                       a.description_text, a.image_url, a.revised_at,
                        a.published_at, a.first_seen_at, a.language, a.is_preprint,
                        s.id AS source_id, s.name AS source_name,
                        s.weight AS source_weight, s.categories_json,
@@ -612,6 +616,8 @@ class Repository:
                     source_weight=float(row["source_weight"]),
                     source_categories=categories,
                     original_url=str(row["original_url"]),
+                    image_url=row["image_url"],
+                    revised_at=parse_utc(row["revised_at"]) if row["revised_at"] else None,
                 )
             )
         return tuple(articles)
@@ -630,6 +636,23 @@ class Repository:
             .execute(
                 "SELECT fingerprint FROM story_history WHERE edition_date >= ?",
                 (since_edition_date,),
+            )
+            .fetchall()
+        )
+        return frozenset(str(row["fingerprint"]) for row in rows)
+
+    def known_story_fingerprints(self, fingerprints: Sequence[str]) -> frozenset[str]:
+        """Return which of ``fingerprints`` have appeared in any retained edition."""
+        unique = tuple(dict.fromkeys(fingerprints))
+        if not unique:
+            return frozenset()
+        placeholders = ",".join("?" for _ in unique)
+        rows = (
+            self.db.connect()
+            .execute(
+                f"SELECT DISTINCT fingerprint FROM story_history "  # noqa: S608
+                f"WHERE fingerprint IN ({placeholders})",
+                unique,
             )
             .fetchall()
         )
@@ -903,8 +926,9 @@ class Repository:
                         edition_id, article_id, category_id, rank, score,
                         title_snapshot, url_snapshot, source_name_snapshot,
                         published_at_snapshot, excerpt_snapshot, language,
-                        is_preprint, alternate_links_json
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        is_preprint, alternate_links_json, image_url_snapshot,
+                        badge_snapshot
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         edition["id"],
@@ -920,6 +944,8 @@ class Repository:
                         article.get("language"),
                         article["is_preprint"],
                         article.get("alternate_links_json"),
+                        article.get("image_url_snapshot"),
+                        article.get("badge_snapshot"),
                     ),
                 )
             for item in history:

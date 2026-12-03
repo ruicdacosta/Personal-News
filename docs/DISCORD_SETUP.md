@@ -136,11 +136,13 @@ anything when publication is unarmed or no production webhook resolves.
   line were removed. A small note at the end reads `DI · N healthy · M failed`.
 - One message per edition. Preferred layout: one coloured embed per non-empty
   category, with inline story tiles — two per row on desktop. Invisible blank
-  fields fill Discord's third inline slot. YouTube stories use a small thumbnail
-  strip after the category embeds and are never duplicated. When the edition cannot
-  fit the embed, field or text budget, the builder shortens metadata, then tries a
-  shared grid, then falls back to one embed per category with continuation lines
-  in the message content.
+  fields fill Discord's third inline slot. Each category embed may carry the lead
+  story's safe image as a thumbnail; a category with no image simply omits it.
+  Story tiles and video cards start with a `NEW` or `UPDATE` badge. YouTube stories
+  use a small thumbnail strip after the category embeds and are never duplicated.
+  When the edition cannot fit the embed, field or text budget, the builder shortens
+  metadata, then tries a shared grid, then falls back to one embed per category
+  with continuation lines in the message content.
 - Each tile: short category tag, clickable headline, source, age, absolute
   timestamp, compact fifty-word description, preprint marker where relevant, and
   alternate-source links when the message fits.

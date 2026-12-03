@@ -69,7 +69,10 @@ def _category(count: int, **overrides: object) -> DigestCategory:
 
 
 def _messages(
-    categories: tuple[DigestCategory, ...], edition: DigestEdition = EDITION
+    categories: tuple[DigestCategory, ...],
+    edition: DigestEdition = EDITION,
+    *,
+    include_images: bool = False,
 ) -> tuple[object, ...]:
     return build_digest_messages(
         edition,
@@ -77,6 +80,7 @@ def _messages(
         footer_prefix="DI",
         username="Daily Intelligence",
         now=NOW,
+        include_images=include_images,
     )
 
 
@@ -289,6 +293,49 @@ def test_youtube_thumbnail_is_added_to_video_cards() -> None:
     assert cards[0]["thumbnail"] == {"url": "https://i.ytimg.com/vi/abc123xyz/hqdefault.jpg"}
     assert cards[1]["thumbnail"] == {"url": "https://i.ytimg.com/vi/Q8Jt5SNZFWQ/hqdefault.jpg"}
     assert all("fields" not in card for card in cards)
+
+
+def test_category_thumbnail_uses_the_lead_story_with_a_safe_image() -> None:
+    stories = (
+        _story(0, image_url="https://cdn.example/second.jpg", rank=2),
+        _story(1, image_url="https://cdn.example/lead.jpg", rank=1),
+    )
+    messages = _messages((_category(0, stories=stories),), include_images=True)
+    embed = messages[0].payload["embeds"][0]
+    assert embed["thumbnail"] == {"url": "https://cdn.example/lead.jpg"}
+
+
+def test_category_thumbnail_is_omitted_without_images_or_when_disabled() -> None:
+    stories = (_story(0, image_url="https://cdn.example/lead.jpg"),)
+    without_images = _messages((_category(0, stories=stories),))
+    assert "thumbnail" not in without_images[0].payload["embeds"][0]
+
+    no_image_story = (_story(0, image_url=None),)
+    enabled = _messages((_category(0, stories=no_image_story),), include_images=True)
+    assert "thumbnail" not in enabled[0].payload["embeds"][0]
+
+
+def test_new_and_update_badges_label_tiles_and_video_cards() -> None:
+    category = _category(
+        0,
+        stories=(
+            _story(0, badge="new"),
+            _story(1, badge="update"),
+        ),
+    )
+    messages = _messages((category,))
+    fields = messages[0].payload["embeds"][0]["fields"]
+    assert fields[0]["name"].startswith("NEW · INTL · ")
+    assert fields[1]["name"].startswith("UPDATE · INTL · ")
+
+    video = _category(
+        0,
+        id="video_picks",
+        name="Video Picks",
+        stories=(_story(0, badge="update", url="https://youtu.be/Q8Jt5SNZFWQ"),),
+    )
+    card = _messages((video,))[0].payload["embeds"][0]
+    assert card["title"].startswith("UPDATE · ")
 
 
 def test_video_stories_are_not_duplicated_as_grid_tiles() -> None:
