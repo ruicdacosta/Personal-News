@@ -21,8 +21,9 @@ are not used by ranking or selection.
 The digest does not download article pages or images. Each entry's image URL is
 taken from the feed itself, in order: `media:content`, `media:thumbnail`, an
 image enclosure, then the first `<img src>` in the summary/content HTML. Relative
-URLs are resolved against the entry link and only safe `http(s)` URLs reach the
-snapshot. Sources that expose no image simply omit the category thumbnail.
+URLs are resolved against the entry link and only safe `http(s)` URLs are
+stored. Image URLs are metadata only: the digest does not render category
+thumbnails because they squeeze the two-column grid.
 
 The inventory was curated down from 44 sources on 2026-11-30: established outlets
 now supply International, Portugal, Politics and Football, while a smaller

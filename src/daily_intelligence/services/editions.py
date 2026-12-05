@@ -126,9 +126,7 @@ def _digest_story(story: SelectedStory, badge: Badge) -> DigestStory:
         language=article.language,
         is_preprint=article.is_preprint,
         alternate_urls=_safe_alternates(story.alternate_urls),
-        image_url=article.image_url,
         badge=badge,
-        rank=story.rank,
     )
 
 
@@ -281,7 +279,6 @@ class EditionService:
                 footer_prefix=self._footer_prefix,
                 username=self._username,
                 now=self._age_reference_for_rows(edition, rows),
-                include_images=self._include_images,
             )
         return EditionView(edition=edition, articles=rows, digest=digest, messages=messages)
 
@@ -299,7 +296,6 @@ class EditionService:
             footer_prefix=self._footer_prefix,
             username=self._username,
             now=self._age_reference_for_rows(edition, rows),
-            include_images=self._include_images,
         )
 
     # -- internals ----------------------------------------------------------
@@ -322,10 +318,6 @@ class EditionService:
     @property
     def _username(self) -> str:
         return self._config.settings.publication.discord.username
-
-    @property
-    def _include_images(self) -> bool:
-        return self._config.settings.publication.include_images
 
     def _resolve_date(self, edition_date: str | None, now: datetime) -> date:
         if edition_date is not None:
@@ -377,7 +369,6 @@ class EditionService:
             footer_prefix=self._footer_prefix,
             username=self._username,
             now=age_reference,
-            include_images=self._include_images,
         )
         articles = tuple(self._article_row(story, badges[story.article.id]) for story in stories)
         history = tuple(self._history_row(story, date_text, prepared_at) for story in stories)
@@ -449,7 +440,6 @@ class EditionService:
             "language": article.language,
             "is_preprint": 1 if article.is_preprint else 0,
             "alternate_links_json": json.dumps(list(alternates)) if alternates else None,
-            "image_url_snapshot": article.image_url,
             "badge_snapshot": badge,
         }
 
@@ -497,9 +487,7 @@ class EditionService:
                     language=row["language"],
                     is_preprint=bool(row["is_preprint"]),
                     alternate_urls=alternates,
-                    image_url=row.get("image_url_snapshot"),
                     badge=_stored_badge(row.get("badge_snapshot")),
-                    rank=int(row["rank"]),
                 )
             )
 

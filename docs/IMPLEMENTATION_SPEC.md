@@ -39,7 +39,7 @@ gateway, inbound ports.
 | Max per edition | 32 distinct stories |
 | Raw article retention | 90 days |
 | Edition metadata retention | indefinite (configurable) |
-| Discord layout | one message per edition: short `# News — date` header in content, one coloured embed per category with two-column inline tiles and optional lead-story thumbnail, `NEW`/`UPDATE` badges, thumbnail strip for video stories, shared-grid then description-line fallbacks, small source-health note at the end |
+| Discord layout | one message per edition: short `# News — date` header in content, one coloured embed per category with two-column inline tiles, `NEW`/`UPDATE` badges, thumbnail strip for video stories, shared-grid then description-line fallbacks, small source-health note at the end |
 | Article scraping | off |
 | Translation | off (`provider: none`), original-language fallback |
 | Publication armed | **false** on a fresh install |
@@ -184,10 +184,10 @@ bounded in-flight work, persists state and releases locks.
 One message per edition: a short header (`# News — <local date>`) in the message
 content, then one coloured embed per non-empty category. Each embed holds its
 stories as inline fields — two story tiles per row on desktop, one story per tile —
-with invisible blank fields filling Discord's third inline slot. Each category
-embed may carry the lead story's safe image as a thumbnail. Each tile carries a
-`NEW` or `UPDATE` badge, a short category tag, clickable headline, compact
-description, source, age and absolute timestamp. YouTube stories use a small strip
+with invisible blank fields filling Discord's third inline slot. Category embeds
+deliberately carry no thumbnail so the grid keeps full width; only video cards
+carry an image. Each tile carries a `NEW` or `UPDATE` badge, a short category tag,
+clickable headline, compact description, source, age and absolute timestamp. YouTube stories use a small strip
 of thumbnail cards after the category embeds and are not duplicated. When an
 edition cannot fit Discord's field or text budget, the builder shortens metadata,
 then tries a shared two-column grid, then falls back to one coloured embed per

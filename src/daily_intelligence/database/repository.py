@@ -567,7 +567,7 @@ class Repository:
             WITH ranked AS (
                 SELECT a.id, a.title, a.normalized_title, a.title_hash,
                        a.canonical_url, a.canonical_url_hash, a.original_url,
-                       a.description_text, a.image_url, a.revised_at,
+                       a.description_text, a.revised_at,
                        a.published_at, a.first_seen_at, a.language, a.is_preprint,
                        s.id AS source_id, s.name AS source_name,
                        s.weight AS source_weight, s.categories_json,
@@ -616,7 +616,6 @@ class Repository:
                     source_weight=float(row["source_weight"]),
                     source_categories=categories,
                     original_url=str(row["original_url"]),
-                    image_url=row["image_url"],
                     revised_at=parse_utc(row["revised_at"]) if row["revised_at"] else None,
                 )
             )
@@ -926,9 +925,8 @@ class Repository:
                         edition_id, article_id, category_id, rank, score,
                         title_snapshot, url_snapshot, source_name_snapshot,
                         published_at_snapshot, excerpt_snapshot, language,
-                        is_preprint, alternate_links_json, image_url_snapshot,
-                        badge_snapshot
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        is_preprint, alternate_links_json, badge_snapshot
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         edition["id"],
@@ -944,7 +942,6 @@ class Repository:
                         article.get("language"),
                         article["is_preprint"],
                         article.get("alternate_links_json"),
-                        article.get("image_url_snapshot"),
                         article.get("badge_snapshot"),
                     ),
                 )

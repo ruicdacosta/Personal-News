@@ -69,10 +69,7 @@ def _category(count: int, **overrides: object) -> DigestCategory:
 
 
 def _messages(
-    categories: tuple[DigestCategory, ...],
-    edition: DigestEdition = EDITION,
-    *,
-    include_images: bool = False,
+    categories: tuple[DigestCategory, ...], edition: DigestEdition = EDITION
 ) -> tuple[object, ...]:
     return build_digest_messages(
         edition,
@@ -80,7 +77,6 @@ def _messages(
         footer_prefix="DI",
         username="Daily Intelligence",
         now=NOW,
-        include_images=include_images,
     )
 
 
@@ -295,24 +291,11 @@ def test_youtube_thumbnail_is_added_to_video_cards() -> None:
     assert all("fields" not in card for card in cards)
 
 
-def test_category_thumbnail_uses_the_lead_story_with_a_safe_image() -> None:
-    stories = (
-        _story(0, image_url="https://cdn.example/second.jpg", rank=2),
-        _story(1, image_url="https://cdn.example/lead.jpg", rank=1),
-    )
-    messages = _messages((_category(0, stories=stories),), include_images=True)
+def test_category_embeds_never_carry_a_thumbnail() -> None:
+    messages = _messages((_category(0, stories=(_story(0),)),))
     embed = messages[0].payload["embeds"][0]
-    assert embed["thumbnail"] == {"url": "https://cdn.example/lead.jpg"}
-
-
-def test_category_thumbnail_is_omitted_without_images_or_when_disabled() -> None:
-    stories = (_story(0, image_url="https://cdn.example/lead.jpg"),)
-    without_images = _messages((_category(0, stories=stories),))
-    assert "thumbnail" not in without_images[0].payload["embeds"][0]
-
-    no_image_story = (_story(0, image_url=None),)
-    enabled = _messages((_category(0, stories=no_image_story),), include_images=True)
-    assert "thumbnail" not in enabled[0].payload["embeds"][0]
+    assert "thumbnail" not in embed
+    assert embed["fields"]
 
 
 def test_new_and_update_badges_label_tiles_and_video_cards() -> None:

@@ -59,7 +59,7 @@ Discord webhook
 | `story_clusters`, `cluster_members` | derived story groups and evidence; replaced each processing run |
 | `story_history` | fingerprints already published, used for the 7-day suppression window |
 | `collection_runs` | one row per collection cycle, used for startup catch-up and stats |
-| `editions`, `edition_articles` | immutable edition metadata and per-story snapshots, including image URL and badge |
+| `editions`, `edition_articles` | immutable edition metadata and per-story snapshots, including the badge |
 | `delivery_messages`, `delivery_attempts` | canonical payloads, hashes, states and audit trail |
 | `operational_state` | scheduler and maintenance timestamps |
 | `schema_migrations` | applied migration versions and checksums |

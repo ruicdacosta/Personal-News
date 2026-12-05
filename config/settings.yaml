@@ -41,7 +41,6 @@ publication:
   destination_alias: primary
   max_articles_per_category: 4
   max_daily_articles: 32
-  include_images: true
   discord:
     webhook_env: DISCORD_WEBHOOK_URL
     webhook_file: null

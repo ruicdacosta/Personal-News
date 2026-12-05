@@ -33,11 +33,11 @@ category, each holding an inline field grid: one story per tile, two tiles per r
 on desktop. Invisible blank fields fill Discord's third inline slot, so the tiles
 read as pairs; each category is already visually separate because it owns an embed.
 Shipped per-category caps are even (two or four stories), so every theme fills
-whole rows without a gap. Each category embed may carry the lead story's safe
-image as a thumbnail, and each tile carries a `NEW` or `UPDATE` badge, a short
+whole rows without a gap. Category embeds stay thumbnail-free so the two-column
+grid keeps full width. Each tile carries a `NEW` or `UPDATE` badge, a short
 category tag, clickable headline, compact (fifty-word) description with source and
-age, and an absolute timestamp. YouTube stories use a small strip of thumbnail cards after the category
-embeds and are never duplicated. When the edition does not fit the 10-embed,
+age, and an absolute timestamp. YouTube stories use a small strip of thumbnail
+cards after the category embeds and are never duplicated. When the edition does not fit the 10-embed,
 25-field-per-embed or 6,000-character embed-text budget, the builder first tries
 shorter styles, then a shared two-column grid, then one embed per category with
 description lines (a category may split into continuation embeds with a `(cont.)`

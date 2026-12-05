@@ -86,9 +86,7 @@ class DigestStory:
     language: str | None
     is_preprint: bool
     alternate_urls: tuple[str, ...] = ()
-    image_url: str | None = None
     badge: Badge | None = None
-    rank: int = 9999
 
 
 @dataclass(frozen=True)
@@ -366,8 +364,6 @@ def _story_card(
     if is_safe_link(story.url):
         card["url"] = story.url
     thumbnail = _youtube_thumbnail(story.url) if story.url else None
-    if not thumbnail and story.image_url and is_safe_link(story.image_url):
-        thumbnail = story.image_url
     if thumbnail and is_safe_link(thumbnail):
         card["thumbnail"] = {"url": thumbnail}
     description = _story_card_description(story, style, now)
@@ -422,23 +418,11 @@ def _chunk_fields(fields: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
     ]
 
 
-def _category_thumbnail(stories: list[DigestStory]) -> str | None:
-    """The lead story's safe image, if the category has one."""
-    for story in sorted(
-        stories, key=lambda item: (item.rank, -item.published_at.timestamp(), item.title)
-    ):
-        if story.image_url and is_safe_link(story.image_url):
-            return story.image_url
-    return None
-
-
 def _category_tile_embed(
     category: DigestCategory,
     stories: list[DigestStory],
     style: _StoryStyle,
     now: datetime,
-    *,
-    include_images: bool,
 ) -> dict[str, Any]:
     """One embed for one category: two clickable tiles per desktop row."""
     fields: list[dict[str, Any]] = []
@@ -455,15 +439,11 @@ def _category_tile_embed(
         if row_position == GRID_COLUMNS:
             fields.append(_blank_field())
             row_position = (row_position + 1) % INLINE_FIELDS_PER_ROW
-    embed: dict[str, Any] = {
+    return {
         "title": truncate(escape_markdown(category.name), MAX_TITLE_CHARS),
         "color": _color_value(category.color),
         "fields": fields,
     }
-    thumbnail = _category_thumbnail(stories) if include_images else None
-    if thumbnail:
-        embed["thumbnail"] = {"url": thumbnail}
-    return embed
 
 
 def _try_category_tile_build(
@@ -473,7 +453,6 @@ def _try_category_tile_build(
     style: _StoryStyle,
     footer_prefix: str,
     now: datetime,
-    include_images: bool = False,
 ) -> _BuiltDigest | None:
     """Preferred layout: one coloured embed per category, then the video strip."""
     content = _header_content(edition, footer_prefix)
@@ -493,7 +472,7 @@ def _try_category_tile_build(
         ]
         if not tiles:
             continue
-        embed = _category_tile_embed(category, tiles, style, now, include_images=include_images)
+        embed = _category_tile_embed(category, tiles, style, now)
         updated = _add_embed(len(embeds), total_text, embed)
         if updated is None:
             return None
@@ -749,7 +728,6 @@ def build_digest_messages(
     footer_prefix: str,
     username: str,
     now: datetime,
-    include_images: bool = False,
 ) -> tuple[DiscordMessage, ...]:
     """Build the whole edition as exactly one Discord message.
 
@@ -791,7 +769,6 @@ def build_digest_messages(
             style=style,
             footer_prefix=footer_prefix,
             now=now,
-            include_images=include_images,
         )
         if built is not None:
             return finish(built)

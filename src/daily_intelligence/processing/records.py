@@ -32,7 +32,6 @@ class ArticleRecord:
     source_weight: float
     source_categories: tuple[str, ...]
     original_url: str = ""
-    image_url: str | None = None
     revised_at: datetime | None = None
 
     @property

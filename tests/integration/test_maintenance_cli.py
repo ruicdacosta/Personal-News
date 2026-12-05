@@ -51,7 +51,7 @@ def test_backup_cli_writes_a_verified_snapshot(
     payload = json.loads(capsys.readouterr().out)
     path = Path(payload["path"])
     assert path.exists()
-    assert payload["schema_version"] == 2
+    assert payload["schema_version"] == 3
     assert payload["size_bytes"] > 0
 
 
@@ -122,8 +122,8 @@ def test_restore_cli_requires_confirmation_then_restores(
     code = main(["--config-dir", str(config_dir), "restore", backup_path, "--confirm", "--json"])
     assert code == 0
     payload = json.loads(capsys.readouterr().out)
-    assert payload["schema_before"] == 2
-    assert payload["schema_after"] == 2
+    assert payload["schema_before"] == 3
+    assert payload["schema_after"] == 3
 
     reopened = Database(database.path)
     try:

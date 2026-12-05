@@ -64,7 +64,6 @@ def test_prepare_freezes_edition_snapshots_history_and_outbox(
     assert all(row["source_name_snapshot"] for row in rows)
     assert all(row["published_at_snapshot"] for row in rows)
     assert {row["badge_snapshot"] for row in rows} == {"new"}
-    assert any(row["image_url_snapshot"] for row in rows)
 
     history = database.connect().execute("SELECT * FROM story_history").fetchall()
     assert len(history) == 2
@@ -218,7 +217,7 @@ def test_expected_messages_rebuilds_the_frozen_payload_after_live_state_changes(
     before = service.expected_messages(EDITION_DATE)
     payload = before[0].payload
     rendered = json.dumps(payload, ensure_ascii=False)
-    assert "thumbnail" in rendered
+    assert "thumbnail" not in rendered
     assert "NEW · " in rendered
 
     with database.transaction() as connection:
